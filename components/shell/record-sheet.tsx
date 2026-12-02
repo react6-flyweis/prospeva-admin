@@ -1,50 +1,51 @@
 "use client";
 
-import { useForm, useWatch, Controller } from "react-hook-form";
+import { useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Panel, Pill, Status, initials } from "@/components/common/display";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { CollapsiblePanel, Pill, Status, initials } from "@/components/common/display";
+import { ResultView } from "@/components/common/result-view";
 import { DetailsSkeleton } from "@/components/common/skeletons";
 import { ErrorState } from "@/components/common/states";
-import type { ControlRecord } from "@/lib/api/schemas";
+import type { ControlRecord, RecordDetail } from "@/lib/api/schemas";
 import { useRecord, useRecordAction } from "@/lib/api/queries";
-import { ROW_ACTIONS, recordActionSchema, type RecordActionValues } from "@/lib/forms";
+import { recordActionSchema, type RecordActionValues } from "@/lib/forms";
 import { humanize, pageByKey } from "@/lib/modules";
-import { useReadOnly } from "@/lib/navigation";
 import { useUI } from "@/lib/stores/ui";
-
-const DETAIL_LABELS: Record<string, string> = { nameType: "Type", subject: "Subject", value: "Value", route: "Route / owner" };
+import { isObj, str } from "@/lib/values";
 
 /** Mounts the record sheet for the record selected in the UI store. */
 export function RecordSheetHost() {
   const record = useUI((s) => s.record);
+  const action = useUI((s) => s.recordAction);
   const closeRecord = useUI((s) => s.closeRecord);
-  // Re-key per record so the form resets.
-  return <RecordSheet key={record?._id ?? "none"} record={record} onClose={closeRecord} />;
+  // Re-key per record and action so the form resets.
+  return <RecordSheet key={`${record?.id ?? "none"}:${action ?? ""}`} record={record} initialAction={action} onClose={closeRecord} />;
 }
 
-function RecordSheet({ record, onClose }: { record: ControlRecord | null; onClose: () => void }) {
-  const detail = useRecord(record?.module, record?._id);
-  const r = detail.data ?? record;
+function RecordSheet({ record, initialAction, onClose }: { record: ControlRecord | null; initialAction?: string; onClose: () => void }) {
+  const detail = useRecord(record?.module, record?.reference, !!record?.hasDetail);
+  const r = detail.data?.record ?? record;
 
   return (
     <Sheet open={!!record} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="record-sheet">
         <SheetHeader>
-          <SheetTitle>{r?.title ?? "Record details"}</SheetTitle>
+          <SheetTitle>{r?.title || r?.reference || "Record details"}</SheetTitle>
           <SheetDescription>{r ? `${r.reference} • ${pageByKey(r.module)?.name ?? humanize(r.module)}` : ""}</SheetDescription>
         </SheetHeader>
         {r && (
           <div className="sheet-body">
             <div className="identity-card">
-              <div className="avatar large">{initials(r.title)}</div>
+              <div className="avatar large">{initials(r.title || r.reference)}</div>
               <div>
-                <h3>{r.title}</h3>
+                <h3>{r.title || r.reference}</h3>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {r.status && <Status value={r.status} />}
                   {r.severity && <Status value={r.severity} />}
@@ -52,16 +53,19 @@ function RecordSheet({ record, onClose }: { record: ControlRecord | null; onClos
                 </div>
               </div>
             </div>
-            {detail.error && <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} />}
-            <RecordDetails record={r} />
-            {detail.isFetching && !detail.data && <DetailsSkeleton rows={3} label="Loading latest details…" />}
-            {r.isOpen ? (
-              <RecordActionForm record={r} onDone={onClose} />
-            ) : (
-              <p className="muted" style={{ padding: "0 15px" }}>
-                {r.status ? `This record is ${r.status.toLowerCase()}` : "This record is closed"}, so no action is needed.
-              </p>
-            )}
+            {/* Stack the detail cards (route, timeline, take action) with a gap between them. */}
+            <div className="grid gap-3.5">
+              {detail.error && <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} />}
+              {detail.data ? <DetailSections detail={detail.data} /> : <CellList record={r} />}
+              {detail.isFetching && !detail.data && <DetailsSkeleton rows={3} label="Loading latest details…" />}
+              {r.actions.length > 0 ? (
+                <RecordActionForm record={r} initialAction={initialAction} />
+              ) : (
+                <p className="muted" style={{ padding: "0 15px" }}>
+                  No actions are available for this record with your role and its current status.
+                </p>
+              )}
+            </div>
           </div>
         )}
       </SheetContent>
@@ -69,39 +73,20 @@ function RecordSheet({ record, onClose }: { record: ControlRecord | null; onClos
   );
 }
 
-function RecordDetails({ record: r }: { record: ControlRecord }) {
+/** Before the detail loads (or for lists without one): the row's own fields. */
+function CellList({ record: r }: { record: ControlRecord }) {
   return (
     <dl>
       <div>
         <dt>Reference</dt>
         <dd>{r.reference}</dd>
       </div>
-      {r.subtitle && (
-        <div>
-          <dt>Summary</dt>
-          <dd>{r.subtitle}</dd>
-        </div>
-      )}
-      {Object.entries(r.columns ?? {}).map(([k, v]) => (
-        <div key={`c-${k}`}>
+      {Object.entries(r.cells).map(([k, v]) => (
+        <div key={k}>
           <dt>{humanize(k)}</dt>
-          <dd>{String(v)}</dd>
+          <dd>{str(v) || "—"}</dd>
         </div>
       ))}
-      {Object.entries(r.detail ?? {})
-        .filter(([, v]) => v && !Object.values(r.columns ?? {}).includes(v))
-        .map(([k, v]) => (
-          <div key={`d-${k}`}>
-            <dt>{DETAIL_LABELS[k] ?? humanize(k)}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      {r.enabled !== undefined && (
-        <div>
-          <dt>Enabled</dt>
-          <dd>{r.enabled ? "Yes" : "No"}</dd>
-        </div>
-      )}
       {r.updatedAt && (
         <div>
           <dt>Last updated</dt>
@@ -112,29 +97,87 @@ function RecordDetails({ record: r }: { record: ControlRecord }) {
   );
 }
 
-function RecordActionForm({ record, onDone }: { record: ControlRecord; onDone: () => void }) {
-  const readOnly = useReadOnly();
+/** GET /<slug>/records/:ref: labelled sections, extra detail blocks (e.g. route) and the timeline. */
+function DetailSections({ detail }: { detail: RecordDetail }) {
+  const entries = Object.entries(detail.detail);
+  const flags = Object.fromEntries(entries.filter(([, v]) => v === null || typeof v !== "object"));
+  const blocks = entries.filter(([, v]) => v !== null && typeof v === "object");
+  return (
+    <>
+      {detail.sections.map((s, i) => (
+        <dl key={i} aria-label={s.title}>
+          {s.fields.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{str(f.value) || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+      {/* Flags and single values share one card; each list or object (route, factors…) gets its own. */}
+      {Object.keys(flags).length > 0 && (
+        <CollapsiblePanel title="Details">
+          <div className="sheet-body pt-0 pb-0">
+            <ResultView value={flags} />
+          </div>
+        </CollapsiblePanel>
+      )}
+      {blocks.map(([k, v]) => (
+        <CollapsiblePanel key={k} title={humanize(k)}>
+          <div className={Array.isArray(v) ? "p-[15px]" : "sheet-body pt-0 pb-0"}>
+            <ResultView value={v} />
+          </div>
+        </CollapsiblePanel>
+      ))}
+      {detail.timeline.length > 0 && (
+        <CollapsiblePanel title="Timeline">
+          <ul className="m-0 grid list-none gap-2 p-[15px] text-[12px]">
+            {detail.timeline.map((t, i) => (
+              <li key={i}>
+                <b>{t.action}</b>
+                {t.note && ` — ${t.note}`}
+                <div className="text-[11px] text-[#728096]">
+                  {[t.by, t.at && new Date(t.at).toLocaleString()].filter(Boolean).join(" • ")}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CollapsiblePanel>
+      )}
+    </>
+  );
+}
+
+/** The row's actions (filtered by the server for status and role). Some need a note; some go to a second approver. */
+function RecordActionForm({ record, initialAction }: { record: ControlRecord; initialAction?: string }) {
   const act = useRecordAction();
+  const [result, setResult] = useState<unknown>(null);
+  const first = record.actions.find((a) => a.key === initialAction) ?? record.actions[0];
   const form = useForm<RecordActionValues>({
-    resolver: zodResolver(recordActionSchema),
-    defaultValues: { action: "Review", note: "" },
+    resolver: zodResolver(recordActionSchema(record.actions)),
+    defaultValues: { action: first.key, note: "" },
   });
-  const action = useWatch({ control: form.control, name: "action" });
+  const actionKey = useWatch({ control: form.control, name: "action" });
+  const action = record.actions.find((a) => a.key === actionKey) ?? first;
   const { isSubmitting, errors } = form.formState;
 
   const onSubmit = form.handleSubmit(async (v) => {
+    setResult(null);
     try {
-      await act.mutateAsync({ module: record.module, id: record._id, ...v });
-      onDone();
+      const r = await act.mutateAsync({ module: record.module, reference: record.reference, action: v.action, label: action.label, note: v.note || undefined });
+      form.setValue("note", "");
+      // Show what the action returned (e.g. the route details or a sandbox test result).
+      const out = isObj(r.data) && "result" in r.data ? r.data.result : null;
+      if (out) setResult(out);
     } catch {
       // The mutation toasts and exposes the error below.
     }
   });
 
   return (
-    <Panel title="Take action">
+    <CollapsiblePanel title="Take action" defaultOpen={!!initialAction}>
       <form style={{ padding: "0 15px 15px" }} onSubmit={onSubmit} noValidate aria-busy={isSubmitting}>
-        <fieldset disabled={isSubmitting || readOnly} className="contents">
+        <fieldset disabled={isSubmitting} className="contents">
           <Field className="form-field">
             <FieldLabel htmlFor="record-action" className="font-normal">
               Action
@@ -143,14 +186,14 @@ function RecordActionForm({ record, onDone }: { record: ControlRecord; onDone: (
               control={form.control}
               name="action"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange} disabled={isSubmitting || readOnly}>
+                <Select value={field.value} onValueChange={field.onChange} disabled={isSubmitting}>
                   <SelectTrigger id="record-action">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROW_ACTIONS.map((a) => (
-                      <SelectItem key={a} value={a}>
-                        {a}
+                    {record.actions.map((a) => (
+                      <SelectItem key={a.key} value={a.key}>
+                        {a.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -158,16 +201,17 @@ function RecordActionForm({ record, onDone }: { record: ControlRecord; onDone: (
               )}
             />
           </Field>
+          {(action.to || action.requiresApproval) && (
+            <p className="muted mx-0">
+              {action.to && `Moves the status to ${action.to}. `}
+              {action.requiresApproval && "A second person must approve it before it takes effect."}
+            </p>
+          )}
           <Field className="form-field" data-invalid={!!errors.note}>
             <FieldLabel htmlFor="record-note" className="font-normal">
-              Note
+              Note{action.requiresNote ? "" : " (optional)"}
             </FieldLabel>
-            <Textarea
-              id="record-note"
-              placeholder="Reason, evidence or context for the audit log"
-              aria-invalid={!!errors.note}
-              {...form.register("note")}
-            />
+            <Textarea id="record-note" placeholder="Reason, evidence or context for the audit log" aria-invalid={!!errors.note} {...form.register("note")} />
             <FieldError className="form-error" errors={[errors.note]} />
           </Field>
           {act.error && (
@@ -177,11 +221,11 @@ function RecordActionForm({ record, onDone }: { record: ControlRecord; onDone: (
           )}
           <Button type="submit">
             {isSubmitting && <Spinner />}
-            {isSubmitting ? "Submitting…" : `Submit ${action.toLowerCase()}`}
+            {isSubmitting ? "Submitting…" : action.label}
           </Button>
         </fieldset>
-        {readOnly && <p className="muted">Read-only mode is on.</p>}
       </form>
-    </Panel>
+      {result != null && <div className="sheet-body pb-[15px]"><ResultView value={result} /></div>}
+    </CollapsiblePanel>
   );
 }
