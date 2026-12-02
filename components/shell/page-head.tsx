@@ -3,12 +3,13 @@
 import { RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TextSkeleton } from "@/components/common/skeletons";
-import { useModuleSummary } from "@/lib/api/queries";
+import { useScreen } from "@/lib/api/queries";
 import type { PageDef } from "@/lib/modules";
 
 export function PageHead({ page, onRefresh, onAI }: { page: PageDef | undefined; onRefresh: () => void; onAI: () => void }) {
-  const hasSummary = !!page?.key && page.key !== "overview";
-  const summary = useModuleSummary(hasSummary ? page.key : null);
+  // Overview and ProspevaAI load their own screen data; the shared cache gives the subtitle for free.
+  const hasScreen = !!page?.key && page.key !== "overview" && page.key !== "prospeva-ai";
+  const summary = useScreen(hasScreen ? page.key : null);
   const title = page?.name ?? "Page not found";
   const subtitle = page?.key === "overview" ? "Prospeva Control Plane home." : (summary.data?.subtitle ?? "");
   return (
@@ -18,7 +19,7 @@ export function PageHead({ page, onRefresh, onAI }: { page: PageDef | undefined;
           <span>Admin / {title}</span>
         </div>
         <h1>{title}</h1>
-        {hasSummary && summary.isPending ? <TextSkeleton /> : <p>{subtitle}</p>}
+        {hasScreen && summary.isPending ? <TextSkeleton /> : <p>{subtitle}</p>}
       </div>
       <div className="head-actions">
         <Button variant="outline" onClick={onRefresh}>
