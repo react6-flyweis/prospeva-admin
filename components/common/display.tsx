@@ -1,8 +1,9 @@
 "use client";
 
-import { Activity, AlertTriangle, BadgeCheck, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, BadgeCheck, ChevronDown, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 /*
@@ -106,6 +107,31 @@ export function Panel({
       </CardHeader>
       {children}
     </Card>
+  );
+}
+
+/** A Panel whose body folds away; the whole header toggles it. Folded unless `defaultOpen`. */
+export function CollapsiblePanel({
+  title,
+  children,
+  defaultOpen = false,
+  className,
+}: {
+  title: React.ReactNode;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+  className?: string;
+}) {
+  return (
+    <Collapsible defaultOpen={defaultOpen} asChild>
+      <Card className={cn("panel group/panel gap-0 py-0", className)}>
+        <CollapsibleTrigger className="panel-head w-full cursor-pointer text-left">
+          <h2>{title}</h2>
+          <ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-data-[state=closed]/panel:-rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>{children}</CollapsibleContent>
+      </Card>
+    </Collapsible>
   );
 }
 
