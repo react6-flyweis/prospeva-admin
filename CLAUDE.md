@@ -17,7 +17,7 @@ Admin panel for Prospeva staff. Next.js 16 App Router, React 19, Tailwind 4, sha
 - **Server data** goes through TanStack Query hooks in `lib/api/queries.ts`. Add each endpoint in three places: a Zod schema in `lib/api/schemas.ts`, a function in `lib/api/endpoints.ts`, and a hook in `queries.ts`. Mutations invalidate with `qk.*` and toast through sonner.
 - **Client state** goes in Zustand stores under `lib/stores/`. Use `persist` only for what must survive a reload. Never put server data in Zustand.
 - **Forms** use React Hook Form with `zodResolver`. Form schemas live in `lib/forms.ts`.
-- **Screens** are listed in `lib/modules.ts` (`NAV`). Most render through the generic `ModuleScreen` in `components/screens/module/`, driven by `/controlPlane/<module>/summary` and `/records`. `components/shell/page-content.tsx` picks the screen.
+- **Screens** are listed in `lib/modules.ts` (`NAV`). Most render through the generic `ModuleScreen` in `components/screens/module/`, driven by `GET /<slug>` (screen) and `/<slug>/records`. A page's `key` in `NAV` is its API slug. `components/shell/page-content.tsx` picks the screen.
 - **Layout:** `app/` holds routes only. UI lives in `components/` (`ui/` = shadcn, `common/` = shared bits and skeletons, `shell/`, `screens/`, `legacy/`). Keep files small: one concern per file.
 - **shadcn first:** build UI from `components/ui/` primitives, not hand-rolled elements. To keep the original look, put the existing `globals.css` class on the shadcn component. Plain CSS overrides Tailwind's layered utilities, so only add utilities to cancel shadcn defaults the CSS doesn't set (e.g. `gap-0 py-0` on Card).
 - **Inputs with icons or buttons** use `InputGroup`, so the focus ring wraps the whole box. Old rules like `.content button{min-height}` hit shadcn's button-based controls (Switch, Checkbox); `globals.css` resets them.
@@ -28,17 +28,19 @@ Admin panel for Prospeva staff. Next.js 16 App Router, React 19, Tailwind 4, sha
 
 ## API
 
-- **Base URL:** `NEXT_PUBLIC_ADMIN_API_URL` in `.env` (see `.env.example`). The QA backend is on Render and can take 30–60 seconds to wake up.
-- **Reference:** `docs/admin-api/README.md` covers endpoints, data shapes and the 34 modules. `docs/admin-api/responses/` holds real captured responses (gitignored). The full guide and Postman collection are also in `docs/`.
-- **Unconfirmed write payloads:** the guide only shows "Review" as a row action (`POST …/records/:id/action`), and module-action request bodies were never captured. Confirm both with the backend team.
+- **Admin Control API** (`/api/v1/adminControl`). Base URL: `NEXT_PUBLIC_ADMIN_API_URL` in `.env` (see `.env.example`). The QA backend is on Render and can take 30–60 seconds to wake up.
+- **No route reference.** The backend's `Prospera_Admin_Control` Postman collection was never shared. Routes and shapes in `lib/api/` were found by probing Render (Dec 2026). `docs/admin-api/` and the Websites collection describe the old `/api/v1/admin/controlPlane` API, which the app no longer uses.
+- **Auth:** `POST /auth/signin` {identifier, password} → `challengeToken`, then `POST /auth/mfa/verify` {challengeToken, code} → `accessToken` + `staff`. `POST /demo/start` opens a sample session on Render (403 on aws-dev). Staff accounts are separate from `/api/v1/admin` accounts. No password-reset or profile-update route was found, so neither is in the UI.
+- **Screens:** `GET /<slug>` returns metrics, actions, toggles, panels, `table` (columns) and `groups` (more tables, rows from `/records?group=`). Approvals, Audit Log, Roles & Access and View as User list rows from their own paths (`LIST_PATHS` in `endpoints.ts`) and have no detail route.
+- **Writes:** row actions `POST /<slug>/records/:ref/actions/:key` {note} (from each row's server-filtered `actions`; 202 = sent for approval); screen actions `POST /<slug>/actions/:key` (workflow `fields` in the body) or the action's own `route`; toggles `PATCH /<slug>/toggles/:key` {enabled}.
+- **Roles:** Executive Admin and Read-only Auditor get 403 on writes. `useReadOnly()` is true when `/auth/me` permissions lack act/approve/admin. 401 signs out; 403 is only shown.
 
 ## Current state
 
 - **Legacy UI not yet refactored:** `components/legacy/` (`revenue.tsx`, `restrictions.tsx`) comes from the v13 demo export. They're minified one-liners, and they're the only source of `pnpm lint` errors. They're out of scope until their API exists.
 - **Demo-only screens:** Revenue & Settlements and Account Restrictions have no API and use browser-local demo data.
-- **API gaps to raise with the backend team:** `/records` has no `sort` parameter, so sorting only reorders the current page. It also has no `kind` filter, so page counts for Approvals and Connectivity include their cards. Module "Export" fetches at most 500 records.
+- **API gaps to raise with the backend team:** `/records` has no `sort` parameter, so sorting only reorders the current page. Feature Controls rows have an `enabled` switch but no route changes it (shown read-only). Audit Log `metrics` arrive as raw Mongoose internals and are dropped.
+- **Card screens:** Payment Rails, Feature Controls and Onboarding & KYC (`CARD_SCREENS` in `module-screen.tsx`) until aws-dev sends `layout`; then the flag decides.
 - **More admin APIs exist beyond the control plane:** Postman folders 20–36 (`/api/v1/admin/...` CRUD: KYC, push notifications, user/agent/lender management, CMS settings, etc.) and the guide's `/admin/mobile/organizations` and `/admin/mobile/settlements` (likely the Revenue & Settlements API). The docs don't say whether this panel should use them; ask the backend team before integrating.
-- **Auth (folder 20) is integrated except registration**, which is a public admin sign-up and was left out on purpose. Success responses were never captured. `changePassword/:id` needs an account id that the code looks for in the `forgotVerifyOtp` response (`_id`/`userId`/`id`), which is unconfirmed. Signin returns no `_id`, so there is no change-password-while-signed-in.
-- **Environment** comes from the session (`/controlPlane/session`). It isn't shown in the top bar and can't be switched; the footer shows it. "Read-only" disables writes.
 - **CSV export** (`lib/csv.ts`) still prefixes every file with a "DEMONSTRATION DATA" line, including real module exports.
 - **Styling:** mostly plain CSS classes in `app/globals.css`, from the original design.
