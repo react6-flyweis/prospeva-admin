@@ -3,8 +3,26 @@
 import type { z } from "zod";
 import { useAuth } from "@/lib/stores/auth";
 
-/** Base URL of the Admin Control API, e.g. https://…/api/v1/adminControl (no trailing slash). */
-export const API_URL = (process.env.NEXT_PUBLIC_ADMIN_API_URL || "").replace(/\/+$/, "");
+/** Where the Admin Control API lives on the backend. */
+const API_PATH = "/api/v1/adminControl";
+
+/**
+ * The backend's origin from NEXT_PUBLIC_ADMIN_API_URL (e.g. https://host or http://localhost:2041).
+ * Only the origin is used, so a trailing slash or an old path (…/api/v1/admin) is ignored.
+ * "" when unset or not a valid URL.
+ */
+function backendOrigin() {
+  const raw = (process.env.NEXT_PUBLIC_ADMIN_API_URL || "").trim();
+  if (!raw) return "";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "";
+  }
+}
+
+/** Base URL of the Admin Control API, e.g. https://host/api/v1/adminControl (no trailing slash). */
+export const API_URL = backendOrigin() && backendOrigin() + API_PATH;
 
 export class ApiError extends Error {
   constructor(
@@ -40,9 +58,9 @@ export async function request<T extends z.ZodTypeAny>(
   path: string,
   { schema, body, query, authed = true }: Options<T>,
 ): Promise<Envelope<z.output<T>>> {
-  if (!API_URL) throw new ApiError("NEXT_PUBLIC_ADMIN_API_URL is not set. Add it to .env.", 0);
+  if (!API_URL) throw new ApiError("NEXT_PUBLIC_ADMIN_API_URL is missing or not a valid URL. Set it to the backend's domain in .env.", 0);
 
-  const url = new URL(API_URL + path);
+  const url = new URL(API_URL + (path.startsWith("/") ? path : "/" + path));
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
 
   const headers: Record<string, string> = { Accept: "application/json" };

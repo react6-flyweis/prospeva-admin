@@ -9,7 +9,7 @@ Built with Next.js (App Router), React 19, Tailwind CSS 4 and shadcn/ui.
 Requires Node.js >= 22.13 and pnpm.
 
 ```bash
-cp .env.example .env   # then set NEXT_PUBLIC_ADMIN_API_URL
+cp .env.example .env   # then set NEXT_PUBLIC_ADMIN_API_URL to the backend domain
 pnpm install
 pnpm dev               # http://localhost:3000, sends you to /login
 pnpm build && pnpm start

@@ -28,7 +28,7 @@ Admin panel for Prospeva staff. Next.js 16 App Router, React 19, Tailwind 4, sha
 
 ## API
 
-- **Admin Control API** (`/api/v1/adminControl`). Base URL: `NEXT_PUBLIC_ADMIN_API_URL` in `.env` (see `.env.example`). The QA backend is on Render and can take 30–60 seconds to wake up.
+- **Admin Control API** (`/api/v1/adminControl`). `NEXT_PUBLIC_ADMIN_API_URL` in `.env` holds only the backend domain (see `.env.example`); `lib/api/client.ts` adds the path, and any path or trailing slash in the value is ignored. The QA backend is on Render and can take 30–60 seconds to wake up.
 - **No route reference.** The backend's `Prospera_Admin_Control` Postman collection was never shared. Routes and shapes in `lib/api/` were found by probing Render (Dec 2026). `docs/admin-api/` and the Websites collection describe the old `/api/v1/admin/controlPlane` API, which the app no longer uses.
 - **Auth:** `POST /auth/signin` {identifier, password} → `challengeToken`, then `POST /auth/mfa/verify` {challengeToken, code} → `accessToken` + `staff`. `POST /demo/start` opens a sample session on Render (403 on aws-dev). Staff accounts are separate from `/api/v1/admin` accounts. No password-reset or profile-update route was found, so neither is in the UI.
 - **Screens:** `GET /<slug>` returns metrics, actions, toggles, panels, `table` (columns) and `groups` (more tables, rows from `/records?group=`). Approvals, Audit Log, Roles & Access and View as User list rows from their own paths (`LIST_PATHS` in `endpoints.ts`) and have no detail route.
