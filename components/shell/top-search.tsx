@@ -8,6 +8,7 @@ import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
+import { recordStub } from "@/lib/api/endpoints";
 import { useSearch } from "@/lib/api/queries";
 import { PAGES, humanize, pageByKey } from "@/lib/modules";
 import { useGo } from "@/lib/navigation";
@@ -102,26 +103,21 @@ export function TopSearch({ query, onQueryChange }: { query: string; onQueryChan
                 ))}
               </CommandGroup>
             )}
-            {!!res.data?.records.length && (
-              <CommandGroup heading="Records">
-                {res.data.records.map((r) => (
-                  <CommandItem key={r._id} value={`record:${r._id}`} onSelect={pick(() => openRecord(r))}>
+            {!!res.data?.results.length && (
+              <CommandGroup heading="Results">
+                {res.data.results.map((r) => (
+                  <CommandItem
+                    key={`${r.screen}:${r.reference}`}
+                    value={`result:${r.screen}:${r.reference}`}
+                    onSelect={pick(() => {
+                      go(r.screen);
+                      openRecord(recordStub(r.screen, r.reference, r.title));
+                    })}
+                  >
                     <span>
-                      <b>{r.reference}</b> · {r.title}
+                      <b>{r.title || r.reference}</b> · {r.subtitle || r.reference}
                     </span>
-                    <small>{pageByKey(r.module)?.name ?? humanize(r.module)}</small>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {!!res.data?.people.length && (
-              <CommandGroup heading="People">
-                {res.data.people.map((p) => (
-                  <CommandItem key={p._id} value={`person:${p._id}`} onSelect={pick(() => go("viewAsUser"))}>
-                    <span>
-                      <b>{p.fullName}</b> · {p.email || p.mobileNumber}
-                    </span>
-                    <small>{humanize(p.userType.toLowerCase())}</small>
+                    <small>{r.type || pageByKey(r.screen)?.name || humanize(r.screen)}</small>
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -135,7 +131,7 @@ export function TopSearch({ query, onQueryChange }: { query: string; onQueryChan
                 {res.error.message}
               </div>
             ) : (
-              <CommandEmpty>No matching sections, people or records.</CommandEmpty>
+              <CommandEmpty>No matching sections or records.</CommandEmpty>
             )}
           </CommandList>
         </PopoverContent>
