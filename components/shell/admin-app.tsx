@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { useSession } from "@/lib/api/queries";
+import { useShell } from "@/lib/api/queries";
 import { pageFromPath, type PageDef } from "@/lib/modules";
 import { useEnvironment, useReadOnly } from "@/lib/navigation";
 import { useAuth } from "@/lib/stores/auth";
@@ -40,7 +40,7 @@ function Shell({ page }: { page: PageDef | undefined }) {
   const [query, setQuery] = useState("");
   const openAI = useUI((s) => s.openAI);
   const user = useAuth((s) => s.user);
-  const session = useSession();
+  const shell = useShell();
   const env = useEnvironment();
   const readOnly = useReadOnly();
 
@@ -68,7 +68,7 @@ function Shell({ page }: { page: PageDef | undefined }) {
             <footer>
               <span>Prospeva Admin Control</span>
               <span>
-                {env} • Control plane {session.data?.controlPlaneStatus ?? "connecting"}
+                {[env, shell.data?.status.label || (shell.isPending ? "connecting" : "")].filter(Boolean).join(" • ")}
               </span>
               <span>{user?.email}</span>
             </footer>
