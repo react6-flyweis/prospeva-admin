@@ -3,7 +3,7 @@
 import type { z } from "zod";
 import { useAuth } from "@/lib/stores/auth";
 
-/** Base URL of the admin API, e.g. https://…/api/v1/admin (no trailing slash). */
+/** Base URL of the Admin Control API, e.g. https://…/api/v1/adminControl (no trailing slash). */
 export const API_URL = (process.env.NEXT_PUBLIC_ADMIN_API_URL || "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
@@ -17,7 +17,7 @@ export class ApiError extends Error {
   }
 }
 
-export const isAuthError = (e: unknown) => e instanceof ApiError && (e.status === 401 || e.status === 403);
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 type Query = Record<string, string | number | undefined>;
 type Options<T extends z.ZodTypeAny> = {
@@ -32,10 +32,11 @@ export type Envelope<T> = { status: number; message: string; data: T; raw: Recor
 
 /**
  * Calls the API, unwraps `{ status, message, data }` and validates `data` with `schema`.
- * Errors come back as `{ message }`; 401/403 sign the user out (the app shell then redirects to /login).
+ * Errors come back as `{ message }`. 401 signs the user out (the app shell then redirects to /login);
+ * 403 means the role may not do this (e.g. read-only roles writing) and is only shown.
  */
 export async function request<T extends z.ZodTypeAny>(
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  method: Method,
   path: string,
   { schema, body, query, authed = true }: Options<T>,
 ): Promise<Envelope<z.output<T>>> {
@@ -60,7 +61,7 @@ export async function request<T extends z.ZodTypeAny>(
   const message = typeof json.message === "string" ? json.message : res.statusText || "Request failed";
 
   if (!res.ok) {
-    if (authed && (res.status === 401 || res.status === 403)) useAuth.getState().signOut();
+    if (authed && res.status === 401) useAuth.getState().signOut();
     throw new ApiError(message, res.status);
   }
 
