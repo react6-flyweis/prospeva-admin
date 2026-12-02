@@ -29,7 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { ControlRecord } from "@/lib/api/schemas";
+import type { ControlRecord, TableColumn } from "@/lib/api/schemas";
 import { recordFields, recordsToRows } from "@/lib/records";
 import { PAGE_SIZES, useTablePrefs } from "@/lib/stores/table-prefs";
 import { useExport } from "@/lib/use-export";
@@ -52,6 +52,8 @@ type Props = {
   /** Persistence key for page size and hidden columns. */
   id: string;
   records: ControlRecord[];
+  /** The screen's column list, when the API sends one. */
+  columns?: TableColumn[];
   onOpen: (record: ControlRecord) => void;
   exportName: string;
   server?: ServerPaging;
@@ -82,7 +84,7 @@ function useDebounced<T>(value: T, ms: number) {
   return v;
 }
 
-export function DataTable({ id, records, onOpen, exportName, server }: Props) {
+export function DataTable({ id, records, columns: columnDefs, onOpen, exportName, server }: Props) {
   const prefs = useTablePrefs(id);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [search, setSearch] = useState(server?.search ?? "");
@@ -102,7 +104,7 @@ export function DataTable({ id, records, onOpen, exportName, server }: Props) {
   const columns = useMemo<ColumnDef<ControlRecord>[]>(
     () => [
       selectColumn,
-      ...recordFields(records).map<ColumnDef<ControlRecord>>((f) => ({
+      ...recordFields(records, columnDefs).map<ColumnDef<ControlRecord>>((f) => ({
         id: f.id,
         header: f.header,
         accessorFn: f.value,
@@ -120,7 +122,7 @@ export function DataTable({ id, records, onOpen, exportName, server }: Props) {
         ),
       },
     ],
-    [records, onOpen],
+    [records, columnDefs, onOpen],
   );
 
   const pagination: PaginationState = { pageIndex: server ? server.pageIndex : clientPage, pageSize: prefs.pageSize };
@@ -130,7 +132,7 @@ export function DataTable({ id, records, onOpen, exportName, server }: Props) {
   const table = useReactTable({
     data: records,
     columns,
-    getRowId: (r) => r._id,
+    getRowId: (r) => r.id,
     state: {
       sorting,
       pagination,
@@ -152,7 +154,7 @@ export function DataTable({ id, records, onOpen, exportName, server }: Props) {
       setPicked((prev) => {
         const out: Record<string, ControlRecord> = {};
         for (const key of Object.keys(next)) {
-          const r = prev[key] ?? records.find((x) => x._id === key);
+          const r = prev[key] ?? records.find((x) => x.id === key);
           if (next[key] && r) out[key] = r;
         }
         return out;
@@ -240,7 +242,7 @@ export function DataTable({ id, records, onOpen, exportName, server }: Props) {
         <Button
           variant="outline"
           disabled={!selected.length || exporter.isPending}
-          onClick={() => exporter.mutate(() => recordsToRows(selected))}
+          onClick={() => exporter.mutate(() => recordsToRows(selected, columnDefs))}
         >
           {exporter.isPending && <Spinner />}
           {exporter.isPending ? "Exporting…" : `Export selected (${selected.length})`}
