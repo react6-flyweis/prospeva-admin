@@ -16,7 +16,7 @@ function Banner({ value, tone = "route" }: { value: Obj; tone?: "route" | "rule"
         </span>
         <div>
           <b>{str(value.title)}</b>
-          <p>{str(value.text || value.subtitle || value.description)}</p>
+          <p>{str(value.text || value.body || value.subtitle || value.description)}</p>
         </div>
       </Alert>
     );
@@ -26,10 +26,10 @@ function Banner({ value, tone = "route" }: { value: Obj; tone?: "route" | "rule"
         <SlidersHorizontal aria-hidden="true" />
         <span>
           <b>{str(value.title)}</b>
-          {!!(value.subtitle || value.description) && (
+          {!!(value.subtitle || value.body || value.description) && (
             <small>
-              {str(value.subtitle)}
-              {value.subtitle && value.description ? " — " : ""}
+              {str(value.subtitle || value.body)}
+              {(value.subtitle || value.body) && value.description ? " — " : ""}
               {str(value.description)}
             </small>
           )}
@@ -86,7 +86,7 @@ function LineList({ title, lines }: { title: string; lines: string[] }) {
   );
 }
 
-/** Splits summary.panels into what renders above the metrics, below the records, and as scalar pills. */
+/** Splits screen.panels into what renders above the metrics, below the records, and as scalar pills. */
 export function splitPanels(panels: Obj | undefined, skip: string[] = []) {
   const top: React.ReactNode[] = [];
   const bottom: React.ReactNode[] = [];
@@ -99,8 +99,9 @@ export function splitPanels(panels: Obj | undefined, skip: string[] = []) {
       if (value.some((x) => "step" in x)) top.push(<Steps key={key} steps={value} />);
       else if (value.every((x) => "label" in x && "value" in x)) top.push(<LabelValues key={key} items={value} />);
     } else if (isObj(value)) {
-      if (Array.isArray(value.lines))
-        bottom.push(<LineList key={key} title={str(value.title) || humanize(key)} lines={value.lines.map(str)} />);
+      const lines = Array.isArray(value.items) ? value.items : value.lines;
+      if (Array.isArray(lines) && lines.every((x) => typeof x === "string"))
+        bottom.push(<LineList key={key} title={str(value.title) || humanize(key)} lines={lines} />);
       else if ("text" in value || /rule|control|correction|note|routine/i.test(key))
         bottom.push(<Banner key={key} value={value} tone="rule" />);
       else top.push(<Banner key={key} value={value} />);
