@@ -2,26 +2,31 @@
 
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { PAGES, hrefFor, pageByKey } from "./modules";
-import { useSession } from "./api/queries";
+import { hrefFor, pageByKey } from "./modules";
+import { useMe, useShell } from "./api/queries";
 
-/** Navigate by control-plane module key ("rails") or page slug ("payment-rails"). */
+/** Navigate by API slug ("payment-rails") or page slug. */
 export function useGo() {
   const router = useRouter();
   return useCallback(
     (keyOrSlug: string) => {
-      const target = pageByKey(keyOrSlug) || PAGES.find((p) => p.slug === keyOrSlug);
+      const target = pageByKey(keyOrSlug);
       if (target) router.push(hrefFor(target));
     },
     [router],
   );
 }
 
-/** The session's environment (set by the backend, e.g. "Production"). */
+/** The environment the backend reports (e.g. "Demonstration"). */
 export function useEnvironment() {
-  const session = useSession();
-  return session.data?.environment ?? "Production";
+  return useShell().data?.footer.environment || "";
 }
 
-/** True when the backend puts this session in the "Read-only" environment: writes are disabled. */
-export const useReadOnly = () => useEnvironment() === "Read-only";
+/** Permissions that allow writes. Roles without any (Executive Admin, Read-only Auditor) get 403 on writes. */
+const WRITE_PERMISSIONS = ["act", "approve", "admin"];
+
+/** True when the signed-in role can't change records. Row buttons are already filtered by the server. */
+export function useReadOnly() {
+  const me = useMe();
+  return !!me.data && !me.data.permissions.some((p) => WRITE_PERMISSIONS.includes(p));
+}

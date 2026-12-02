@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSidebar } from "@/components/ui/sidebar";
 import { initials } from "@/components/common/display";
-import { useSession, useSignOut } from "@/lib/api/queries";
+import { useMe, useShell, useSignOut } from "@/lib/api/queries";
 import { useGo } from "@/lib/navigation";
 import { useAuth } from "@/lib/stores/auth";
 import { ProfileDialog } from "./profile-dialog";
@@ -24,9 +24,10 @@ export function Topbar({ query, onQueryChange }: { query: string; onQueryChange:
   const { setOpenMobile } = useSidebar();
   const user = useAuth((s) => s.user);
   const signOut = useSignOut();
-  const session = useSession();
-  const name = session.data?.admin.name ?? user?.fullName ?? "Admin";
-  const notifications = session.data?.notificationsCount ?? 0;
+  const me = useMe();
+  const shell = useShell();
+  const name = me.data?.staff.fullName ?? user?.fullName ?? "Admin";
+  const notifications = shell.data?.notifications.unread ?? 0;
   const [profileOpen, setProfileOpen] = useState(false);
 
   return (
@@ -40,7 +41,7 @@ export function Topbar({ query, onQueryChange }: { query: string; onQueryChange:
         size="icon"
         className="icon-btn ml-auto"
         aria-label={notifications ? `Notifications (${notifications})` : "Notifications"}
-        onClick={() => go("exceptionCenter")}
+        onClick={() => go("exception-center")}
       >
         <Bell size={20} />
         {!!notifications && <span aria-hidden="true">{notifications}</span>}

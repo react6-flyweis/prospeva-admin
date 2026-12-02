@@ -11,9 +11,10 @@ type UIState = {
   collapsed: Record<string, boolean>;
   toggleGroup: (group: string) => void;
 
-  /** Record shown in the detail sheet. */
+  /** Record shown in the detail sheet, and the row action to preselect (from a card button). */
   record: ControlRecord | null;
-  openRecord: (record: ControlRecord) => void;
+  recordAction?: string;
+  openRecord: (record: ControlRecord, action?: string) => void;
   closeRecord: () => void;
 
   /** ProspevaAI sheet. `id` changes per open so the sheet resets. */
@@ -29,8 +30,8 @@ export const useUI = create<UIState>()(
       toggleGroup: (group) => set((s) => ({ collapsed: { ...s.collapsed, [group]: !s.collapsed[group] } })),
 
       record: null,
-      openRecord: (record) => set({ record }),
-      closeRecord: () => set({ record: null }),
+      openRecord: (record, action) => set({ record, recordAction: action }),
+      closeRecord: () => set({ record: null, recordAction: undefined }),
 
       ai: { open: false, id: 0 },
       openAI: (request) => set((s) => ({ ai: { open: true, request, id: s.ai.id + 1 } })),

@@ -2,16 +2,16 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { AdminUser } from "@/lib/api/schemas";
+import type { Staff } from "@/lib/api/schemas";
 
 type AuthState = {
   token: string | null;
-  user: AdminUser | null;
-  signIn: (token: string, user: AdminUser) => void;
+  user: Staff | null;
+  signIn: (token: string, user: Staff) => void;
   signOut: () => void;
 };
 
-/** Access token + signed-in admin, persisted to localStorage. */
+/** Access token + signed-in staff member, persisted to localStorage. */
 export const useAuth = create<AuthState>()(
   persist(
     (set) => ({
@@ -20,6 +20,7 @@ export const useAuth = create<AuthState>()(
       signIn: (token, user) => set({ token, user }),
       signOut: () => set({ token: null, user: null }),
     }),
-    { name: "prospeva-admin-auth", storage: createJSONStorage(() => localStorage) },
+    // v2: Admin Control staff accounts. Tokens from the old /api/v1/admin sign-in don't work here, so v1 state is dropped.
+    { name: "prospeva-admin-auth", version: 2, migrate: () => ({ token: null, user: null }), storage: createJSONStorage(() => localStorage) },
   ),
 );

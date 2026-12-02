@@ -3,163 +3,143 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/stores/auth";
-import { endpoints, type AIAsk, type ProfileUpdate, type RecordQuery } from "./endpoints";
-import { adminUserSchema } from "./schemas";
+import { endpoints, type AIAsk, type RecordQuery } from "./endpoints";
 
-/** Query keys in one place. Invalidate `qk.module(key)` to refresh everything for a module. */
+/** Query keys in one place. Invalidate `qk.module(slug)` to refresh everything for a screen. */
 export const qk = {
-  session: ["session"] as const,
-  badges: ["badges"] as const,
-  modules: ["modules"] as const,
+  me: ["me"] as const,
+  shell: ["shell"] as const,
   overview: ["overview"] as const,
+  aiScreen: ["aiScreen"] as const,
   search: (q: string) => ["search", q] as const,
-  viewAsUser: (s: string) => ["viewAsUser", s] as const,
-  aiGreeting: ["ai", "greeting"] as const,
-  module: (key: string) => ["module", key] as const,
-  summary: (key: string) => ["module", key, "summary"] as const,
-  records: (key: string, q: RecordQuery = {}) => ["module", key, "records", q] as const,
-  record: (key: string, id: string) => ["module", key, "record", id] as const,
+  viewAsUser: (q: string) => ["viewAsUser", q] as const,
+  module: (slug: string) => ["module", slug] as const,
+  screen: (slug: string) => ["module", slug, "screen"] as const,
+  records: (slug: string, q: RecordQuery = {}) => ["module", slug, "records", q] as const,
+  record: (slug: string, ref: string) => ["module", slug, "record", ref] as const,
 };
-
-const DEFAULT_RECORDS: RecordQuery = { limit: 100 };
 
 // ---------------------------------------------------------------- reads
 
-export const useSession = () => useQuery({ queryKey: qk.session, queryFn: endpoints.session, staleTime: 5 * 60_000 });
-export const useBadges = () => useQuery({ queryKey: qk.badges, queryFn: endpoints.badges, refetchInterval: 60_000 });
+export const useMe = () => useQuery({ queryKey: qk.me, queryFn: endpoints.me, staleTime: 5 * 60_000 });
+/** Shell data (nav badges, notifications, environment). Refreshed every minute. */
+export const useShell = () => useQuery({ queryKey: qk.shell, queryFn: endpoints.shell, refetchInterval: 60_000 });
 export const useOverview = () => useQuery({ queryKey: qk.overview, queryFn: endpoints.overview });
+export const useAIScreen = (enabled = true) =>
+  useQuery({ queryKey: qk.aiScreen, queryFn: endpoints.aiScreen, enabled, staleTime: 10 * 60_000 });
 
-export const useModuleSummary = (key: string | null | undefined) =>
-  useQuery({ queryKey: qk.summary(key ?? ""), queryFn: () => endpoints.summary(key!), enabled: !!key });
+export const useScreen = (slug: string | null | undefined) =>
+  useQuery({ queryKey: qk.screen(slug ?? ""), queryFn: () => endpoints.screen(slug!), enabled: !!slug });
 
-export const useModuleRecords = (key: string, query: RecordQuery = DEFAULT_RECORDS, options: { enabled?: boolean } = {}) =>
+export const useModuleRecords = (slug: string, query: RecordQuery = {}, options: { enabled?: boolean } = {}) =>
   useQuery({
-    queryKey: qk.records(key, query),
-    queryFn: () => endpoints.records(key, query),
+    queryKey: qk.records(slug, query),
+    queryFn: () => endpoints.records(slug, query),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
   });
 
-export const useRecord = (key: string | undefined, id: string | undefined) =>
-  useQuery({ queryKey: qk.record(key ?? "", id ?? ""), queryFn: () => endpoints.record(key!, id!), enabled: !!key && !!id });
+export const useRecord = (slug: string | undefined, ref: string | undefined, enabled = true) =>
+  useQuery({ queryKey: qk.record(slug ?? "", ref ?? ""), queryFn: () => endpoints.record(slug!, ref!), enabled: enabled && !!slug && !!ref });
 
 export const useSearch = (q: string) =>
   useQuery({ queryKey: qk.search(q), queryFn: () => endpoints.search(q), enabled: q.length >= 2, staleTime: 60_000 });
 
-export const useViewAsUser = (search: string) =>
-  useQuery({ queryKey: qk.viewAsUser(search), queryFn: () => endpoints.viewAsUser(search), enabled: !!search });
+export const useViewAsUserSearch = (q: string) =>
+  useQuery({ queryKey: qk.viewAsUser(q), queryFn: () => endpoints.viewAsUserSearch(q), enabled: q.length >= 2 });
 
-export const useAIGreeting = (enabled: boolean) =>
-  useQuery({ queryKey: qk.aiGreeting, queryFn: endpoints.aiGreeting, enabled, staleTime: 10 * 60_000 });
-
-// ---------------------------------------------------------------- writes
+// ---------------------------------------------------------------- auth
 
 const errorToast = (e: Error) => toast.error(e.message);
 
-export function useSignin() {
+/** Stores the session from MFA verify or the demo workspace. */
+function useStartSession() {
   const signIn = useAuth((s) => s.signIn);
   const client = useQueryClient();
+  return ({ accessToken, staff }: { accessToken: string; staff: Parameters<typeof signIn>[1] }) => {
+    client.clear();
+    signIn(accessToken, staff);
+  };
+}
+
+/** Step 1: password → challenge token. Errors show inline on the form. */
+export const useSignin = () =>
+  useMutation({ mutationFn: (v: { identifier: string; password: string }) => endpoints.signin(v.identifier, v.password) });
+
+/** Step 2: authenticator code → session. */
+export function useVerifyMfa() {
+  const start = useStartSession();
   return useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => endpoints.signin(email, password),
-    onSuccess: ({ token, user }) => {
-      client.clear();
-      signIn(token, user);
-    },
+    mutationFn: (v: { challengeToken: string; code: string }) => endpoints.verifyMfa(v.challengeToken, v.code),
+    onSuccess: start,
   });
+}
+
+export function useStartDemo() {
+  const start = useStartSession();
+  return useMutation({ mutationFn: endpoints.startDemo, onSuccess: start });
 }
 
 export function useSignOut() {
   const signOut = useAuth((s) => s.signOut);
   const client = useQueryClient();
   return () => {
+    // End the server session too; the local sign-out doesn't wait for it.
+    endpoints.signout().catch(() => {});
     signOut();
     client.clear();
   };
 }
 
-// Password reset: the screen shows errors inline, so these don't toast.
-export const useForgotPassword = () => useMutation({ mutationFn: (email: string) => endpoints.forgotPassword(email) });
-export const useVerifyResetOtp = () =>
-  useMutation({ mutationFn: (v: { email: string; otp: string }) => endpoints.verifyResetOtp(v.email, v.otp) });
-export const useResetPassword = () =>
-  useMutation({
-    mutationFn: (v: { id: string; newPassword: string; confirmPassword: string }) =>
-      endpoints.resetPassword(v.id, { newPassword: v.newPassword, confirmPassword: v.confirmPassword }),
-  });
+// ---------------------------------------------------------------- writes
 
-export function useUpdateProfile() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (v: ProfileUpdate) => endpoints.updateProfile(v),
-    onSuccess: (r, v) => {
-      // Prefer the user the server returns; otherwise keep what was sent.
-      const returned = adminUserSchema.safeParse(r.data);
-      useAuth.setState((s) => ({
-        user: returned.success ? returned.data : s.user && { ...s.user, ...v, mobileNumber: v.phone ?? s.user.mobileNumber },
-      }));
-      toast.success(r.message || "Profile updated.");
-      return client.invalidateQueries({ queryKey: qk.session });
-    },
-    onError: errorToast,
-  });
-}
-
-/** After any write: refresh the module, sidebar badges and overview. */
+/** After any write: refresh the screen, shell badges and overview. */
 function useInvalidateModule() {
   const client = useQueryClient();
-  return (key: string) =>
+  return (slug: string) =>
     Promise.all([
-      client.invalidateQueries({ queryKey: qk.module(key) }),
-      client.invalidateQueries({ queryKey: qk.badges }),
+      client.invalidateQueries({ queryKey: qk.module(slug) }),
+      client.invalidateQueries({ queryKey: qk.shell }),
       client.invalidateQueries({ queryKey: qk.overview }),
     ]);
 }
 
+/** 202 means the server queued the change for a second approver. */
+const doneMessage = (r: { status: number; message: string }, fallback: string) =>
+  r.status === 202 ? r.message || "Sent for approval. A second approver must confirm it." : r.message || fallback;
+
 export function useRecordAction() {
   const invalidate = useInvalidateModule();
   return useMutation({
-    mutationFn: (v: { module: string; id: string; action: string; note: string }) =>
-      endpoints.recordAction(v.module, v.id, { action: v.action, note: v.note }),
+    mutationFn: (v: { module: string; reference: string; action: string; label: string; note?: string }) =>
+      endpoints.recordAction(v.module, v.reference, v.action, v.note ? { note: v.note } : {}),
     onSuccess: (r, v) => {
-      toast.success(r.message || `${v.action} recorded.`);
+      toast.success(doneMessage(r, `${v.label}: done.`));
       return invalidate(v.module);
     },
     onError: errorToast,
   });
 }
 
-export function useModuleAction() {
+export function useScreenAction() {
   const invalidate = useInvalidateModule();
   return useMutation({
-    mutationFn: (v: { module: string; action: string; label: string; note?: string }) =>
-      endpoints.moduleAction(v.module, v.action, v.note ? { note: v.note } : {}),
+    mutationFn: (v: { module: string; action: string; label: string; route?: string; body?: Record<string, unknown> }) =>
+      v.route ? endpoints.route(v.route, v.body) : endpoints.screenAction(v.module, v.action, v.body),
     onSuccess: (r, v) => {
-      toast.success(r.message || `${v.label} submitted.`);
+      toast.success(doneMessage(r, `${v.label}: done.`));
       return invalidate(v.module);
     },
     onError: errorToast,
   });
 }
 
-export function useTopToggle() {
+export function useToggle() {
   const invalidate = useInvalidateModule();
   return useMutation({
-    mutationFn: (v: { module: string; enabled: boolean; label: string }) => endpoints.topToggle(v.module, v.enabled),
+    mutationFn: (v: { module: string; key: string; enabled: boolean; label: string }) => endpoints.toggle(v.module, v.key, v.enabled),
     onSuccess: (r, v) => {
-      toast.success(r.message || `${v.label}: ${v.enabled ? "on" : "off"}`);
-      return invalidate(v.module);
-    },
-    onError: errorToast,
-  });
-}
-
-export function useRecordToggle() {
-  const invalidate = useInvalidateModule();
-  return useMutation({
-    mutationFn: (v: { module: string; id: string; enabled: boolean; label: string }) =>
-      endpoints.recordToggle(v.module, v.id, v.enabled),
-    onSuccess: (r, v) => {
-      toast.success(r.message || `${v.label}: ${v.enabled ? "enabled" : "disabled"}`);
+      toast.success(doneMessage(r, `${v.label}: ${v.enabled ? "on" : "off"}`));
       return invalidate(v.module);
     },
     onError: errorToast,

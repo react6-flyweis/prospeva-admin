@@ -1,87 +1,131 @@
 "use client";
 
 import { z } from "zod";
-import { ApiError, request } from "./client";
+import { ApiError, request, type Method } from "./client";
 import {
-  adminUserSchema,
   aiAnswerSchema,
-  aiGreetingSchema,
+  aiScreenSchema,
   anySchema,
-  badgesSchema,
   controlRecordSchema,
-  modulesSchema,
-  moduleSummarySchema,
+  meSchema,
   overviewSchema,
-  recordPageSchema,
+  paginatedSchema,
+  recordDetailSchema,
+  screenSchema,
   searchResultSchema,
-  sessionSchema,
-  viewAsUserSchema,
+  sessionTokenSchema,
+  shellSchema,
+  signinChallengeSchema,
+  viewAsUserSearchSchema,
+  type ControlRecord,
+  type RecordDetail,
+  type RecordPage,
 } from "./schemas";
 
-const CP = "/controlPlane";
 const data = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data);
+const enc = encodeURIComponent;
 
-export type RecordQuery = { search?: string; status?: string; page?: number; limit?: number };
-export type AIAsk = { prompt?: string; capability?: string; context?: string };
-export type ProfileUpdate = { fullName: string; firstName: string; lastName: string; email: string; phone?: string };
+export type RecordQuery = { search?: string; status?: string; group?: string; page?: number; limit?: number };
+export type AIAsk = { prompt: string; capability?: string };
 
-/** The OTP-verify response shape is unconfirmed: look for the account id where backends usually put it. */
-const idSchema = z.object({ _id: z.string().optional(), id: z.string().optional(), userId: z.string().optional() });
-function findAccountId(raw: Record<string, unknown>) {
-  for (const c of [raw.data, raw]) {
-    const r = idSchema.safeParse(c);
-    const id = r.success && (r.data._id || r.data.userId || r.data.id);
-    if (id) return id;
+/**
+ * Screens whose rows don't come from /<slug>/records. Their rows are flat objects,
+ * so they are turned into records here; they have no detail route.
+ */
+const LIST_PATHS: Record<string, string> = {
+  approvals: "/approvals/queue",
+  "audit-log": "/audit-log/events",
+  "roles-access": "/roles-access/roles",
+  "view-as-user": "/view-as-user/sessions",
+};
+
+/** False for screens whose rows have no detail route (see LIST_PATHS). */
+export const hasRecordDetail = (slug: string) => !LIST_PATHS[slug];
+
+/** A placeholder record from a search hit or link; the sheet loads the full record by reference. */
+export const recordStub = (slug: string, reference: string, title = ""): ControlRecord => ({
+  ...controlRecordSchema.parse({ id: `${slug}:${reference}`, reference, title }),
+  module: slug,
+  hasDetail: hasRecordDetail(slug),
+});
+
+const flatRowSchema = z.record(z.unknown());
+const scalarOf = (v: unknown) => (v === null || ["string", "number", "boolean"].includes(typeof v) ? (v as string | number | boolean | null) : undefined);
+
+/** A flat list row → record: known fields go to their place, every other scalar becomes a cell. */
+export function fromFlatRow(raw: Record<string, unknown>, module: string): ControlRecord {
+  const cells: Record<string, string | number | boolean | null> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const s = scalarOf(v);
+    if (s !== undefined && !["id", "_id", "reference", "status"].includes(k)) cells[k] = s;
   }
-  return null;
+  const s = (k: string) => (typeof raw[k] === "string" || typeof raw[k] === "number" ? String(raw[k]) : undefined);
+  const id = s("id") ?? s("_id") ?? s("sid") ?? s("key") ?? s("reference") ?? s("seq") ?? "";
+  return {
+    ...controlRecordSchema.parse({ id, reference: s("reference") ?? s("seq") ?? s("key") ?? id, cells }),
+    title: s("title") ?? s("fullName") ?? s("action") ?? "",
+    status: s("status") ?? s("outcome"),
+    module,
+    hasDetail: false,
+  };
 }
+
+const recordPage = paginatedSchema(controlRecordSchema);
+const flatPage = paginatedSchema(flatRowSchema);
 
 /** Plain API functions (no React). Use the hooks in ./queries.ts from components. */
 export const endpoints = {
-  /** Returns the token and admin; does not store them. */
-  async signin(email: string, password: string) {
-    const r = await request("POST", "/signin", { schema: adminUserSchema, body: { email, password }, authed: false });
-    const token = z.string().min(1).safeParse(r.raw.accessToken);
-    if (!token.success) throw new ApiError("Sign-in succeeded but no access token was returned.", -1);
-    return { token: token.data, user: r.data };
+  // ---------------------------------------------------------- auth (two steps: password, then MFA code)
+  signin: (identifier: string, password: string) =>
+    data(request("POST", "/auth/signin", { schema: signinChallengeSchema, body: { identifier, password }, authed: false })),
+  verifyMfa: (challengeToken: string, code: string) =>
+    data(request("POST", "/auth/mfa/verify", { schema: sessionTokenSchema, body: { challengeToken, code }, authed: false })),
+  /** Sample workspace. Works on Render; aws-dev returns 403 "The demo workspace is disabled." */
+  startDemo: () => data(request("POST", "/demo/start", { schema: sessionTokenSchema, body: {}, authed: false })),
+  signout: () => request("POST", "/auth/signout", { schema: anySchema, body: {} }),
+  me: () => data(request("GET", "/auth/me", { schema: meSchema })),
+
+  // ---------------------------------------------------------- shell
+  shell: () => data(request("GET", "/shell", { schema: shellSchema })),
+  search: (q: string) => data(request("GET", "/search", { schema: searchResultSchema, query: { q } })),
+  viewAsUserSearch: (q: string) => data(request("GET", "/view-as-user/search", { schema: viewAsUserSearchSchema, query: { q } })),
+
+  // ---------------------------------------------------------- screens
+  overview: () => data(request("GET", "/overview", { schema: overviewSchema })),
+  screen: (slug: string) => data(request("GET", `/${slug}`, { schema: screenSchema })),
+  aiScreen: () => data(request("GET", "/prospeva-ai", { schema: aiScreenSchema })),
+  aiAsk: (body: AIAsk) => data(request("POST", "/prospeva-ai/ask", { schema: aiAnswerSchema, body })),
+
+  async records(slug: string, query: RecordQuery = {}): Promise<RecordPage> {
+    const list = LIST_PATHS[slug];
+    if (list) {
+      const r = await data(request("GET", list, { schema: flatPage, query }));
+      return { ...r, docs: r.docs.map((x) => fromFlatRow(x, slug)) };
+    }
+    const r = await data(request("GET", `/${slug}/records`, { schema: recordPage, query }));
+    return { ...r, docs: r.docs.map((x) => ({ ...x, module: slug, hasDetail: true })) };
+  },
+  async record(slug: string, ref: string): Promise<RecordDetail> {
+    const r = await data(request("GET", `/${slug}/records/${enc(ref)}`, { schema: recordDetailSchema }));
+    return { ...r, record: { ...r.record, module: slug, hasDetail: true } };
   },
 
-  // Password reset (public). Success responses were never captured, so they are not validated.
-  forgotPassword: (email: string) => request("POST", "/forgetPassword", { schema: anySchema, body: { email }, authed: false }),
-  /** Returns the account id that `resetPassword` needs. */
-  async verifyResetOtp(email: string, otp: string) {
-    const r = await request("POST", "/forgotVerifyOtp", { schema: anySchema, body: { email, otp }, authed: false });
-    const id = findAccountId(r.raw);
-    if (!id) throw new ApiError("The code was accepted, but the server did not return an account to reset.", -1);
-    return id;
+  // ---------------------------------------------------------- writes
+  /** Row action. 202 = sent for maker-checker approval; `data.result` holds any output (e.g. viewRoute). */
+  recordAction: (slug: string, ref: string, action: string, body: { note?: string }) =>
+    request("POST", `/${slug}/records/${enc(ref)}/actions/${enc(action)}`, { schema: anySchema, body }),
+  screenAction: (slug: string, action: string, body: Record<string, unknown> = {}) =>
+    request("POST", `/${slug}/actions/${enc(action)}`, { schema: anySchema, body }),
+  toggle: (slug: string, key: string, enabled: boolean) =>
+    request("PATCH", `/${slug}/toggles/${enc(key)}`, { schema: anySchema, body: { enabled } }),
+
+  /** Runs a screen action of kind "route", e.g. "POST /reports/run". Paths with :params can't run from the screen. */
+  route(route: string, body: Record<string, unknown> = {}) {
+    const m = /^(GET|POST|PUT|PATCH|DELETE)\s+(\/\S*)$/.exec(route.trim());
+    if (!m || m[2].includes("/:")) throw new ApiError(`This action can't run from here (${route}).`, 0);
+    const [path, qs] = m[2].split("?");
+    const query = Object.fromEntries(new URLSearchParams(qs ?? ""));
+    const method = m[1] as Method;
+    return request(method, path, { schema: anySchema, query, body: method === "GET" ? undefined : body });
   },
-  resetPassword: (id: string, body: { newPassword: string; confirmPassword: string }) =>
-    request("POST", `/changePassword/${encodeURIComponent(id)}`, { schema: anySchema, body, authed: false }),
-
-  updateProfile: (body: ProfileUpdate) => request("PUT", "/update", { schema: anySchema, body }),
-
-  session: () =>data(request("GET", `${CP}/session`, { schema: sessionSchema })),
-  badges: () => data(request("GET", `${CP}/badges`, { schema: badgesSchema })),
-  modules: () => data(request("GET", `${CP}/modules`, { schema: modulesSchema })),
-  overview: () => data(request("GET", `${CP}/overview`, { schema: overviewSchema })),
-  search: (q: string) => data(request("GET", `${CP}/search`, { schema: searchResultSchema, query: { q } })),
-  viewAsUser: (search: string) => data(request("GET", `${CP}/viewAsUser`, { schema: viewAsUserSchema, query: { search } })),
-
-  aiGreeting: () => data(request("GET", `${CP}/prospevaAI/greeting`, { schema: aiGreetingSchema })),
-  aiAsk: (body: AIAsk) => data(request("POST", `${CP}/prospevaAI/ask`, { schema: aiAnswerSchema, body })),
-
-  summary: (module: string) => data(request("GET", `${CP}/${module}/summary`, { schema: moduleSummarySchema })),
-  records: (module: string, query: RecordQuery = {}) =>
-    data(request("GET", `${CP}/${module}/records`, { schema: recordPageSchema, query })),
-  record: (module: string, id: string) =>
-    data(request("GET", `${CP}/${module}/records/${id}`, { schema: controlRecordSchema })),
-
-  recordAction: (module: string, id: string, body: { action: string; note: string }) =>
-    request("POST", `${CP}/${module}/records/${id}/action`, { schema: anySchema, body }),
-  recordToggle: (module: string, id: string, enabled: boolean) =>
-    request("PATCH", `${CP}/${module}/records/${id}/toggle`, { schema: anySchema, body: { enabled } }),
-  topToggle: (module: string, enabled: boolean) =>
-    request("PATCH", `${CP}/${module}/topToggle`, { schema: anySchema, body: { enabled } }),
-  moduleAction: (module: string, action: string, body: Record<string, unknown> = {}) =>
-    request("POST", `${CP}/${module}/actions/${action}`, { schema: anySchema, body }),
 };

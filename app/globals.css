@@ -57,3 +57,6 @@
 .enterprise-table th[aria-sort] button{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:0;color:inherit}
 .table-tools [data-slot=input-group]{flex:1;height:38px;border-color:#bfccde;border-radius:7px;background:#fff}
 .table-tools [data-slot=input-group-control]{padding:0 12px 0 0;border:0;border-radius:0;background:transparent}
+
+/* Folded CollapsiblePanel: no divider under the header. */
+.panel-head[data-state=closed]{border-bottom:0}

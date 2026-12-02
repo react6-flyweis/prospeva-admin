@@ -28,77 +28,79 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-/** A screen in the admin app. `key` is the control-plane module key; null = no API (demo screen). */
+/**
+ * A screen in the admin app. `key` is its Admin Control API slug (`/adminControl/<key>`), which is also
+ * its URL path (except Overview, served at "/"). null = no API (browser-local demo screen).
+ */
 export type PageDef = { slug: string; name: string; key: string | null; icon: LucideIcon };
 
-const p = (name: string, key: string | null, icon: LucideIcon, slug?: string): PageDef => ({
-  name,
-  key,
-  icon,
-  slug:
-    slug ??
-    name
-      .toLowerCase()
-      .replace(/&/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, ""),
-});
+const slugify = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/&/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/** A page backed by the API; its slug comes from the name unless given. */
+const p = (name: string, icon: LucideIcon, slug = slugify(name)): PageDef => ({ name, icon, slug, key: slug || "overview" });
+/** A demo page with no API. */
+const demo = (name: string, icon: LucideIcon): PageDef => ({ name, icon, slug: slugify(name), key: null });
 
 export const NAV: { group: string; items: PageDef[] }[] = [
   {
     group: "Command",
     items: [
-      p("Overview", "overview", LayoutDashboard, ""),
-      p("Exception Center", "exceptionCenter", AlertTriangle),
-      p("Customers", "customers", Users),
-      p("Organizations", "organizations", Building2),
-      p("Employers", "employers", Landmark),
-      p("Employer 360", "employer360", Gauge),
-      p("Employer Reliability", "employerReliability", Activity),
-      p("View as User", "viewAsUser", Search),
-      p("Onboarding & KYC", "kyc", BadgeCheck),
+      p("Overview", LayoutDashboard, ""),
+      p("Exception Center", AlertTriangle),
+      p("Customers", Users),
+      p("Organizations", Building2),
+      p("Employers", Landmark),
+      p("Employer 360", Gauge),
+      p("Employer Reliability", Activity),
+      p("View as User", Search),
+      p("Onboarding & KYC", BadgeCheck),
     ],
   },
   {
     group: "Money movement",
     items: [
-      p("Payroll Operations", "payroll", Banknote),
-      p("Transactions", "transactions", ReceiptText),
-      p("Ledger Explorer", "ledger", FileText),
-      p("Payment Rails", "rails", Network),
-      p("Connectivity Operations", "connectivity", RefreshCw),
-      p("Agents", "agents", Store),
-      p("Lenders", "lenders", HandCoins),
-      p("Loan Eligibility", "loanEligibility", ShieldCheck),
-      p("Bills & Vendors", "bills", Zap),
+      p("Payroll Operations", Banknote),
+      p("Transactions", ReceiptText),
+      p("Ledger Explorer", FileText),
+      p("Payment Rails", Network),
+      p("Connectivity Operations", RefreshCw),
+      p("Agents", Store),
+      p("Lenders", HandCoins),
+      p("Loan Eligibility", ShieldCheck),
+      p("Bills & Vendors", Zap),
     ],
   },
   {
     group: "Control",
     items: [
-      p("Risk & Fraud", "risk", ShieldAlert),
-      p("Account Restrictions", null, ShieldCheck),
-      p("Reconciliation", "reconciliation", RefreshCw),
-      p("Incident Command", "incidents", Activity),
-      p("Support Cases", "supportCases", Headphones),
-      p("Partner Management", "partners", Building2),
-      p("Fees & FX", "feesFx", SlidersHorizontal),
-      p("Revenue & Settlements", null, CircleDollarSign),
-      p("Compliance", "compliance", ShieldCheck),
-      p("Approvals", "approvals", ClipboardCheck),
+      p("Risk & Fraud", ShieldAlert),
+      demo("Account Restrictions", ShieldCheck),
+      p("Reconciliation", RefreshCw),
+      p("Incident Command", Activity),
+      p("Support Cases", Headphones),
+      p("Partner Management", Building2),
+      p("Fees & FX", SlidersHorizontal),
+      demo("Revenue & Settlements", CircleDollarSign),
+      p("Compliance", ShieldCheck),
+      p("Approvals", ClipboardCheck),
     ],
   },
   {
     group: "Platform",
     items: [
-      p("Privacy & Consent", "privacyConsent", ShieldCheck),
-      p("Feature Controls", "featureControls", SlidersHorizontal),
-      p("Launch Readiness", "launchReadiness", ClipboardCheck),
-      p("ProspevaAI", "prospevaAI", Bot),
-      p("Reports", "reports", FileText),
-      p("Audit Log", "auditLog", FileCheck2),
-      p("Roles & Access", "rolesAccess", Users),
-      p("Settings", "settings", Settings),
+      p("Privacy & Consent", ShieldCheck),
+      p("Feature Controls", SlidersHorizontal),
+      p("Launch Readiness", ClipboardCheck),
+      p("ProspevaAI", Bot, "prospeva-ai"),
+      p("Reports", FileText),
+      p("Audit Log", FileCheck2),
+      p("Roles & Access", Users),
+      p("Settings", Settings),
     ],
   },
 ];
@@ -106,16 +108,16 @@ export const NAV: { group: string; items: PageDef[] }[] = [
 export const PAGES = NAV.flatMap((g) => g.items);
 
 /** Old or alternate paths that should land on a page. */
-const ALIASES: Record<string, string> = { dashboard: "", overview: "" };
+const ALIASES: Record<string, string> = { dashboard: "", overview: "", prospevaai: "prospeva-ai" };
 
 export function pageFromPath(pathname: string): PageDef | undefined {
   const raw = decodeURIComponent(pathname.replace(/^\/+|\/+$/g, "").split("/")[0] || "");
   const slug = raw in ALIASES ? ALIASES[raw] : raw;
-  return PAGES.find((x) => x.slug === slug || x.key === slug);
+  return PAGES.find((x) => x.slug === slug);
 }
 
-export const pageByKey = (key: string) =>
-  PAGES.find((x) => x.key === key || (x.key && key.startsWith(x.key + "_")));
+/** Finds a page by API slug or URL slug (search results, notifications and links use API slugs). */
+export const pageByKey = (key: string) => PAGES.find((x) => x.key === key || x.slug === key);
 export const hrefFor = (page: PageDef) => "/" + page.slug;
 
 /** "affectedParty" -> "Affected party", "payeInLrd" -> "Paye in lrd" */

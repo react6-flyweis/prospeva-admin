@@ -16,10 +16,9 @@ import {
 } from "@/components/ui/message-scroller";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { Pill } from "@/components/common/display";
 import { MessageSkeleton } from "@/components/common/skeletons";
 import type { AIAsk } from "@/lib/api/endpoints";
-import { useAIAsk, useAIGreeting } from "@/lib/api/queries";
+import { useAIAsk, useAIScreen } from "@/lib/api/queries";
 import { useUI, type AIRequest } from "@/lib/stores/ui";
 
 type Msg = { id: string; who: "ai" | "user"; text: string; error?: boolean };
@@ -62,7 +61,7 @@ function ChatMessage({ who, error, children }: { who: Msg["who"]; error?: boolea
 }
 
 function AISheet({ open, request, onOpenChange }: { open: boolean; request?: AIRequest; onOpenChange: (o: boolean) => void }) {
-  const greeting = useAIGreeting(open);
+  const screen = useAIScreen(open);
   const ask = useAIAsk();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -78,10 +77,9 @@ function AISheet({ open, request, onOpenChange }: { open: boolean; request?: AIR
   // Ask the initial request once, when the sheet opens with one.
   const askedInitial = useRef(false);
   useEffect(() => {
-    if (!open || askedInitial.current || !request || (!request.prompt && !request.capability)) return;
+    if (!open || askedInitial.current || !request?.prompt) return;
     askedInitial.current = true;
-    const { label, ...body } = request;
-    send(body, label || body.prompt || body.capability || "");
+    send({ prompt: request.prompt, capability: request.capability }, request.label || request.prompt);
     // `send` is recreated each render; this effect must only fire once per sheet instance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, request]);
@@ -91,7 +89,8 @@ function AISheet({ open, request, onOpenChange }: { open: boolean; request?: AIR
     setInput("");
     send({ prompt: text.trim() }, text.trim());
   };
-  const g = greeting.data;
+  const copilot = screen.data?.copilot;
+  const capabilities = copilot?.capabilities.filter((c) => c.available) ?? [];
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -101,20 +100,20 @@ function AISheet({ open, request, onOpenChange }: { open: boolean; request?: AIR
             <Sparkles size={18} aria-hidden="true" />
             ProspevaAI Control Copilot
           </SheetTitle>
-          <SheetDescription>{g?.disclaimer ?? "Analyzes permitted data. It cannot approve or release funds."}</SheetDescription>
+          <SheetDescription>{copilot?.body || "Analyzes permitted data. It cannot approve or release funds."}</SheetDescription>
         </SheetHeader>
-        {g && (
-          <div className="ai-scope">
-            {g.badges.role && <Pill tone="blue">Role: {g.badges.role}</Pill>}
-            {g.badges.scope && <Pill>Scope: {g.badges.scope}</Pill>}
-            {g.badges.accessLabel && <Pill tone="green">{g.badges.accessLabel}</Pill>}
-          </div>
-        )}
-        {g && (
+        {capabilities.length > 0 && (
           <div className="ai-prompts">
-            {g.quickPrompts.map((p) => (
-              <Button key={p} variant="outline" size="sm" className="h-auto whitespace-normal" disabled={ask.isPending} onClick={() => submit(p)}>
-                {p}
+            {capabilities.map((c) => (
+              <Button
+                key={c.key}
+                variant="outline"
+                size="sm"
+                className="h-auto whitespace-normal"
+                disabled={ask.isPending}
+                onClick={() => send({ prompt: c.description || c.title, capability: c.key }, c.title)}
+              >
+                {c.title}
               </Button>
             ))}
           </div>
@@ -123,15 +122,15 @@ function AISheet({ open, request, onOpenChange }: { open: boolean; request?: AIR
           <MessageScroller className="mt-3 flex-1 border-t border-border">
             <MessageScrollerViewport aria-label="Conversation with ProspevaAI">
               <MessageScrollerContent className="gap-4 p-4">
-                {open && greeting.isPending && <MessageSkeleton label="Connecting to ProspevaAI…" />}
-                {greeting.error && (
+                {open && screen.isPending && <MessageSkeleton label="Connecting to ProspevaAI…" />}
+                {screen.error && (
                   <ChatMessage who="ai" error>
-                    {greeting.error.message}
+                    {screen.error.message}
                   </ChatMessage>
                 )}
-                {g && (
+                {copilot?.heading && (
                   <MessageScrollerItem messageId="greeting">
-                    <ChatMessage who="ai">{g.message}</ChatMessage>
+                    <ChatMessage who="ai">{copilot.heading}</ChatMessage>
                   </MessageScrollerItem>
                 )}
                 {messages.map((m) => (
@@ -164,7 +163,7 @@ function AISheet({ open, request, onOpenChange }: { open: boolean; request?: AIR
               onChange={(e) => setInput(e.target.value)}
               disabled={ask.isPending}
               aria-label="Message ProspevaAI"
-              placeholder={g?.inputPlaceholder ?? "Ask about operations, risk, rails or cases…"}
+              placeholder="Ask about operations, risk, rails or cases…"
             />
             <InputGroupAddon align="inline-end">
               <InputGroupButton type="submit" variant="default" size="sm" disabled={ask.isPending || !input.trim()}>

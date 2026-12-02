@@ -1,23 +1,39 @@
-import type { ControlRecord } from "./api/schemas";
+import type { ControlRecord, TableColumn } from "./api/schemas";
 import { humanize } from "./modules";
 
 export type RecordField = { id: string; header: string; value: (r: ControlRecord) => string };
 
-/** The table fields for a set of records: reference, title, every `columns` key, then severity/status if any record has them. */
-export function recordFields(records: ControlRecord[]): RecordField[] {
-  const colKeys: string[] = [];
-  for (const r of records) for (const k of Object.keys(r.columns || {})) if (!colKeys.includes(k)) colKeys.push(k);
+const text = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
+
+/** A column's value: reference, title and status live on the record, everything else in `cells`. */
+function cell(r: ControlRecord, key: string) {
+  if (key === "reference" || key === "title" || key === "status" || key === "severity") return text(r[key]);
+  return text(r.cells[key]);
+}
+
+/**
+ * The table fields for a set of records. Uses the screen's column list when the API sends one;
+ * otherwise reference, title, every `cells` key, then severity/status if any record has them.
+ */
+export function recordFields(records: ControlRecord[], columns?: TableColumn[]): RecordField[] {
+  if (columns?.length) {
+    const fields = columns.map((c) => ({ id: c.key, header: c.label, value: (r: ControlRecord) => cell(r, c.key) }));
+    // Keep the reference visible even when the screen's columns leave it out.
+    return columns.some((c) => c.key === "reference") ? fields : [{ id: "reference", header: "Reference", value: (r) => r.reference }, ...fields];
+  }
+  const keys: string[] = [];
+  for (const r of records) for (const k of Object.keys(r.cells)) if (!keys.includes(k)) keys.push(k);
   return [
     { id: "reference", header: "Reference", value: (r) => r.reference },
-    { id: "title", header: "Title", value: (r) => r.title },
-    ...colKeys.map((k) => ({ id: `col:${k}`, header: humanize(k), value: (r: ControlRecord) => String(r.columns?.[k] ?? "—") })),
-    ...(records.some((r) => r.severity) ? [{ id: "severity", header: "Severity", value: (r: ControlRecord) => r.severity || "—" }] : []),
-    ...(records.some((r) => r.status) ? [{ id: "status", header: "Status", value: (r: ControlRecord) => r.status || "—" }] : []),
+    ...(records.some((r) => r.title) ? [{ id: "title", header: "Title", value: (r: ControlRecord) => text(r.title) }] : []),
+    ...keys.map((k) => ({ id: `cell:${k}`, header: humanize(k), value: (r: ControlRecord) => text(r.cells[k]) })),
+    ...(records.some((r) => r.severity) ? [{ id: "severity", header: "Severity", value: (r: ControlRecord) => text(r.severity) }] : []),
+    ...(records.some((r) => r.status) ? [{ id: "status", header: "Status", value: (r: ControlRecord) => text(r.status) }] : []),
   ];
 }
 
 /** Headers and string rows for CSV export. */
-export function recordsToRows(records: ControlRecord[]) {
-  const fields = recordFields(records);
+export function recordsToRows(records: ControlRecord[], columns?: TableColumn[]) {
+  const fields = recordFields(records, columns);
   return { headers: fields.map((f) => f.header), rows: records.map((r) => fields.map((f) => f.value(r))) };
 }

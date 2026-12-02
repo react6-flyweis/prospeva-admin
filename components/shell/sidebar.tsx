@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { initials } from "@/components/common/display";
-import { useBadges, useSession } from "@/lib/api/queries";
+import { useMe, useShell } from "@/lib/api/queries";
 import { NAV, hrefFor, type PageDef } from "@/lib/modules";
 import { useAuth } from "@/lib/stores/auth";
 import { useUI } from "@/lib/stores/ui";
@@ -29,9 +29,12 @@ export function AppSidebar({ page }: { page: PageDef | undefined }) {
   const collapsed = useUI((s) => s.collapsed);
   const toggleGroup = useUI((s) => s.toggleGroup);
   const user = useAuth((s) => s.user);
-  const session = useSession();
-  const badges = useBadges();
-  const admin = session.data?.admin ?? { name: user?.fullName ?? "Admin", role: "" };
+  const me = useMe();
+  const shell = useShell();
+  const staff = me.data?.staff ?? user;
+  const admin = { name: staff?.fullName ?? "Admin", role: staff?.displayRole || staff?.roleName || "" };
+  // Nav badges by API slug, from /shell.
+  const badges = Object.fromEntries((shell.data?.nav ?? []).flatMap((g) => g.items).map((i) => [i.slug, i.badge]));
 
   const nav = (p: PageDef) => {
     router.push(hrefFor(p));
@@ -61,7 +64,7 @@ export function AppSidebar({ page }: { page: PageDef | undefined }) {
           </div>
           <div>
             <b>{admin.name}</b>
-            {session.isPending ? <Skeleton className="mt-1 h-3 w-24 bg-white/20" /> : <span>{admin.role}</span>}
+            {me.isPending && !admin.role ? <Skeleton className="mt-1 h-3 w-24 bg-white/20" /> : <span>{admin.role}</span>}
           </div>
           <ShieldCheck size={17} aria-hidden="true" />
         </div>
@@ -82,7 +85,7 @@ export function AppSidebar({ page }: { page: PageDef | undefined }) {
                 <CollapsibleContent>
                   <SidebarMenu className="gap-0">
                     {g.items.map((i) => {
-                      const badge = i.key ? badges.data?.[i.key] : undefined;
+                      const badge = i.key ? badges[i.key] : undefined;
                       const active = page?.slug === i.slug;
                       return (
                         <SidebarMenuItem key={i.slug}>
@@ -110,13 +113,9 @@ export function AppSidebar({ page }: { page: PageDef | undefined }) {
         <div className="secure">
           <ShieldCheck size={18} aria-hidden="true" />
           <div>
-            <b>Secure workspace</b>
-            {session.data ? (
-              <span>
-                {[session.data.secureWorkspace.mfaEnforced && "MFA enforced", session.data.secureWorkspace.sessionMonitored && "Session monitored"]
-                  .filter(Boolean)
-                  .join(" • ")}
-              </span>
+            <b>{shell.data?.secureWorkspace.label || "Secure workspace"}</b>
+            {shell.data ? (
+              <span>{shell.data.secureWorkspace.sublabel}</span>
             ) : (
               <Skeleton className="mt-1 h-3 w-36 bg-white/20" />
             )}

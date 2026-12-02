@@ -3,8 +3,26 @@
 import type { z } from "zod";
 import { useAuth } from "@/lib/stores/auth";
 
-/** Base URL of the admin API, e.g. https://…/api/v1/admin (no trailing slash). */
-export const API_URL = (process.env.NEXT_PUBLIC_ADMIN_API_URL || "").replace(/\/+$/, "");
+/** Where the Admin Control API lives on the backend. */
+const API_PATH = "/api/v1/adminControl";
+
+/**
+ * The backend's origin from NEXT_PUBLIC_ADMIN_API_URL (e.g. https://host or http://localhost:2041).
+ * Only the origin is used, so a trailing slash or an old path (…/api/v1/admin) is ignored.
+ * "" when unset or not a valid URL.
+ */
+function backendOrigin() {
+  const raw = (process.env.NEXT_PUBLIC_ADMIN_API_URL || "").trim();
+  if (!raw) return "";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "";
+  }
+}
+
+/** Base URL of the Admin Control API, e.g. https://host/api/v1/adminControl (no trailing slash). */
+export const API_URL = backendOrigin() && backendOrigin() + API_PATH;
 
 export class ApiError extends Error {
   constructor(
@@ -17,7 +35,7 @@ export class ApiError extends Error {
   }
 }
 
-export const isAuthError = (e: unknown) => e instanceof ApiError && (e.status === 401 || e.status === 403);
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 type Query = Record<string, string | number | undefined>;
 type Options<T extends z.ZodTypeAny> = {
@@ -32,16 +50,17 @@ export type Envelope<T> = { status: number; message: string; data: T; raw: Recor
 
 /**
  * Calls the API, unwraps `{ status, message, data }` and validates `data` with `schema`.
- * Errors come back as `{ message }`; 401/403 sign the user out (the app shell then redirects to /login).
+ * Errors come back as `{ message }`. 401 signs the user out (the app shell then redirects to /login);
+ * 403 means the role may not do this (e.g. read-only roles writing) and is only shown.
  */
 export async function request<T extends z.ZodTypeAny>(
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  method: Method,
   path: string,
   { schema, body, query, authed = true }: Options<T>,
 ): Promise<Envelope<z.output<T>>> {
-  if (!API_URL) throw new ApiError("NEXT_PUBLIC_ADMIN_API_URL is not set. Add it to .env.", 0);
+  if (!API_URL) throw new ApiError("NEXT_PUBLIC_ADMIN_API_URL is missing or not a valid URL. Set it to the backend's domain in .env.", 0);
 
-  const url = new URL(API_URL + path);
+  const url = new URL(API_URL + (path.startsWith("/") ? path : "/" + path));
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
 
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -60,7 +79,7 @@ export async function request<T extends z.ZodTypeAny>(
   const message = typeof json.message === "string" ? json.message : res.statusText || "Request failed";
 
   if (!res.ok) {
-    if (authed && (res.status === 401 || res.status === 403)) useAuth.getState().signOut();
+    if (authed && res.status === 401) useAuth.getState().signOut();
     throw new ApiError(message, res.status);
   }
 

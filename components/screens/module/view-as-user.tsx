@@ -11,23 +11,20 @@ import { Spinner } from "@/components/ui/spinner";
 import { Panel } from "@/components/common/display";
 import { DetailsSkeleton } from "@/components/common/skeletons";
 import { EmptyState } from "@/components/common/states";
-import { useViewAsUser } from "@/lib/api/queries";
+import { useViewAsUserSearch } from "@/lib/api/queries";
 import { searchSchema, type SearchValues } from "@/lib/forms";
-import { humanize } from "@/lib/modules";
 
-const PROFILE_FIELDS = ["fullName", "email", "mobileNumber", "userType", "userStatus", "kycVerified", "wallet", "walletUSD", "registrationStep", "createdAt"];
-
-/** Read-only user lookup shown on the View as User page. */
+/** Finds the people and organizations a support view can target (GET /view-as-user/search). */
 export function ViewAsUserLookup() {
   const [search, setSearch] = useState("");
   const form = useForm<SearchValues>({ resolver: zodResolver(searchSchema), defaultValues: { search: "" } });
-  const res = useViewAsUser(search);
-  const user = res.data?.user;
+  const res = useViewAsUserSearch(search);
+  const results = res.data?.results;
   const pending = res.isFetching;
   const error = form.formState.errors.search;
   return (
     <div style={{ marginTop: 14 }}>
-      <Panel title="Look up a user (read-only)">
+      <Panel title="Find a user or organization">
         <form className="flex gap-2.5 p-[15px]" onSubmit={form.handleSubmit((v) => setSearch(v.search))} noValidate aria-busy={pending}>
           <Field className="flex-1" data-invalid={!!error}>
             <FieldLabel htmlFor="view-as-user-search" className="sr-only">
@@ -49,7 +46,7 @@ export function ViewAsUserLookup() {
           </Field>
           <Button type="submit" disabled={pending}>
             {pending && <Spinner />}
-            {pending ? "Looking up…" : "View as user"}
+            {pending ? "Searching…" : "Search"}
           </Button>
         </form>
         <FieldError className="form-error" style={{ margin: "0 15px 12px" }} errors={[error]} />
@@ -59,17 +56,23 @@ export function ViewAsUserLookup() {
           </div>
         )}
         {res.error && !pending && <EmptyState description={res.error.message} />}
-        {user && !pending && (
+        {results && !pending && !results.length && <EmptyState description="No matches." />}
+        {results && !pending && results.length > 0 && (
           <div className="sheet-body">
-            {res.data?.notice && <p className="muted">{res.data.notice}</p>}
             <dl>
-              {PROFILE_FIELDS.filter((f) => user[f] !== undefined).map((f) => (
-                <div key={f}>
-                  <dt>{humanize(f)}</dt>
-                  <dd>{String(user[f])}</dd>
+              {results.map((r) => (
+                <div key={r.targetRef}>
+                  <dt>
+                    {r.targetType} • {r.targetRef}
+                  </dt>
+                  <dd>
+                    {r.targetName}
+                    {r.detail && <small className="block font-normal text-[#728096]">{r.detail}</small>}
+                  </dd>
                 </div>
               ))}
             </dl>
+            <p className="muted mx-0">Use “Start audited read-only view” above, with a reason and case reference, to open a session.</p>
           </div>
         )}
       </Panel>

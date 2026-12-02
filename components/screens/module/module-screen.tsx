@@ -4,53 +4,40 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MetricGrid, Pill } from "@/components/common/display";
 import { ModuleSkeleton } from "@/components/common/skeletons";
 import { ErrorState } from "@/components/common/states";
-import { qk, useModuleRecords, useModuleSummary } from "@/lib/api/queries";
-import type { PageDef } from "@/lib/modules";
+import { qk, useScreen } from "@/lib/api/queries";
+import { humanize, type PageDef } from "@/lib/modules";
 import { ActionStrip } from "./module-actions";
 import { splitPanels } from "./panels";
 import { PolicyCards } from "./policy-cards";
+import { RecordCards } from "./record-cards";
 import { ModuleRecords } from "./records-table";
-import { ToggleCards, TopToggle } from "./toggles";
+import { ScreenToggles } from "./toggles";
 import { ViewAsUserLookup } from "./view-as-user";
 
-/** Sub-module record lists shown under a parent module (their summary endpoint returns 404). */
-const SUB_MODULES: Record<string, { key: string; title: string }[]> = {
-  employers: [
-    { key: "employers_liveEvents", title: "Live workforce events" },
-    { key: "employers_connectionHealth", title: "Connection health" },
-    { key: "employers_leaveRequests", title: "Leave requests" },
-  ],
-};
-
 /**
- * Modules whose records include card kinds (see docs/admin-api/README.md). Their cards are
- * fetched in one unpaged request; the paged table skips them. The API has no `kind` filter,
- * so page counts for "mixed" modules include the cards.
+ * Screens drawn as cards. The API's `layout` flag decides once it is sent (aws-dev only for now);
+ * until then these are the screens the backend marked as cards.
  */
-const CARD_MODULES: Record<string, "only" | "mixed"> = { featureControls: "only", connectivity: "mixed", approvals: "mixed" };
+const CARD_SCREENS = new Set(["payment-rails", "feature-controls", "onboarding-kyc"]);
 
-/** Generic screen for a control-plane module, driven by /<module>/summary and /<module>/records. */
+/** Generic screen, driven by GET /<slug> and its rows (/<slug>/records, or a dedicated list). */
 export function ModuleScreen({ page }: { page: PageDef }) {
-  const key = page.key!;
+  const slug = page.key!;
   const client = useQueryClient();
-  const summary = useModuleSummary(key);
-  const cards = useModuleRecords(key, { limit: 100 }, { enabled: !!CARD_MODULES[key] });
-  const reload = () => void client.invalidateQueries({ queryKey: qk.module(key) });
+  const screen = useScreen(slug);
+  const reload = () => void client.invalidateQueries({ queryKey: qk.module(slug) });
 
-  if (summary.error) return <ErrorState message={summary.error.message} onRetry={reload} />;
-  if (!summary.data) return <ModuleSkeleton label={`Loading ${page.name}…`} />;
+  if (screen.error) return <ErrorState message={screen.error.message} onRetry={reload} />;
+  if (!screen.data) return <ModuleSkeleton label={`Loading ${page.name}…`} />;
 
-  const s = summary.data;
-  const policyHeading = typeof s.panels?.policyHeading === "string" ? s.panels.policyHeading : "Policies";
-  const panels = splitPanels(s.panels, ["policyHeading"]);
-  const cardDocs = cards.data?.docs ?? [];
-  const toggleRecords = cardDocs.filter((r) => r.kind === "toggleCard");
-  const policyRecords = cardDocs.filter((r) => r.kind === "policyCard");
-  const subModules = SUB_MODULES[key];
+  const s = screen.data;
+  const panels = splitPanels(s.panels);
+  const asCards = s.layout ? s.layout === "cards" : CARD_SCREENS.has(slug);
+  const columns = s.table?.columns;
 
   return (
     <>
-      {s.topToggle && <TopToggle summary={s} />}
+      <ScreenToggles screen={s} />
       {panels.top}
       <MetricGrid metrics={s.metrics} />
       {panels.scalars.length > 0 && (
@@ -62,21 +49,23 @@ export function ModuleScreen({ page }: { page: PageDef }) {
           ))}
         </div>
       )}
-      <ActionStrip summary={s} onReload={reload} />
-      {cards.error && <ErrorState message={cards.error.message} onRetry={() => cards.refetch()} />}
-      {toggleRecords.length > 0 && <ToggleCards records={toggleRecords} />}
-      {!subModules && CARD_MODULES[key] !== "only" && <ModuleRecords module={key} title={`${s.title} records`} />}
-      {policyRecords.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <PolicyCards title={policyHeading} records={policyRecords} />
-        </div>
+      <ActionStrip screen={s} />
+      {asCards ? (
+        <RecordCards module={slug} columns={columns} />
+      ) : (
+        s.table && <ModuleRecords module={slug} title={s.table.tableTitle || `${s.title} records`} columns={columns} />
       )}
-      {subModules?.map((sub) => (
-        <div key={sub.key} style={{ marginTop: 14 }}>
-          <ModuleRecords module={sub.key} title={sub.title} />
+      {Object.entries(s.groups ?? {}).map(([group, t]) => (
+        <div key={group} style={{ marginTop: 14 }}>
+          <ModuleRecords module={slug} group={group} title={t.tableTitle || humanize(group)} columns={t.columns} />
         </div>
       ))}
-      {key === "viewAsUser" && <ViewAsUserLookup />}
+      {s.policies.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <PolicyCards title="Approval policies" policies={s.policies} />
+        </div>
+      )}
+      {slug === "view-as-user" && <ViewAsUserLookup />}
       {panels.bottom.length > 0 && <div style={{ display: "grid", gap: 14, marginTop: 14 }}>{panels.bottom}</div>}
     </>
   );
