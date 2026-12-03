@@ -3,6 +3,7 @@
 import type { ComponentType } from "react";
 import type { ControlRecord } from "@/lib/api/schemas";
 import { ApprovalDetailView } from "./approval-detail";
+import { AuditEventDetailView } from "./audit-event-detail";
 
 /**
  * Record sheet bodies for lists whose rows have their own detail route (not /<slug>/records/:ref).
@@ -10,4 +11,5 @@ import { ApprovalDetailView } from "./approval-detail";
  */
 export const RECORD_DETAILS: Record<string, ComponentType<{ record: ControlRecord }>> = {
   approvals: ApprovalDetailView,
+  "audit-log": AuditEventDetailView,
 };
