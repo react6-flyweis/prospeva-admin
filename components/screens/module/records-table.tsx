@@ -6,7 +6,8 @@ import { Panel } from "@/components/common/display";
 import { RecordsSkeleton } from "@/components/common/skeletons";
 import { EmptyState, ErrorState } from "@/components/common/states";
 import type { ControlRecord, TableColumn } from "@/lib/api/schemas";
-import { useModuleRecords } from "@/lib/api/queries";
+import { endpoints, hasRecordDetail } from "@/lib/api/endpoints";
+import { useModuleRecords, useTablePrefsSync } from "@/lib/api/queries";
 import { useTablePrefs } from "@/lib/stores/table-prefs";
 import { useUI } from "@/lib/stores/ui";
 
@@ -40,6 +41,7 @@ type ModuleRecordsProps = {
 export function ModuleRecords({ module, title, group, columns, emptyText = "No records yet." }: ModuleRecordsProps) {
   const id = `module:${module}${group ? `:${group}` : ""}`;
   const { pageSize } = useTablePrefs(id);
+  useTablePrefsSync(id, module, group, columns?.map((c) => c.key));
   const openRecord = useUI((s) => s.openRecord);
   const [query, setQuery] = useState({ page: 0, search: "" });
   const res = useModuleRecords(module, { page: query.page + 1, limit: pageSize, search: query.search || undefined, group });
@@ -70,6 +72,14 @@ export function ModuleRecords({ module, title, group, columns, emptyText = "No r
         columns={columns}
         onOpen={openRecord}
         exportName={`${module}-selected`}
+        serverExport={
+          endpoints.hasServerExport(module)
+            ? {
+                all: () => endpoints.exportRecords(module, { search: query.search || undefined, group }),
+                selected: hasRecordDetail(module) ? (refs) => endpoints.exportSelectedRecords(module, refs, group) : undefined,
+              }
+            : undefined
+        }
         server={{
           pageIndex: query.page,
           pageCount: res.data.totalPages,
