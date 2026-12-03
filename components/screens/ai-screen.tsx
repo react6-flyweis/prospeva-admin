@@ -5,6 +5,7 @@ import { Item } from "@/components/ui/item";
 import { Pill } from "@/components/common/display";
 import { AIScreenSkeleton } from "@/components/common/skeletons";
 import { ErrorState } from "@/components/common/states";
+import { AIThreads } from "./ai-threads";
 import { useAIScreen } from "@/lib/api/queries";
 import { useUI } from "@/lib/stores/ui";
 
@@ -42,6 +43,7 @@ export function AIScreen() {
           </Item>
         ))}
       </div>
+      <AIThreads />
     </div>
   );
 }
