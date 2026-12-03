@@ -17,6 +17,11 @@ type UIState = {
   openRecord: (record: ControlRecord, action?: string) => void;
   closeRecord: () => void;
 
+  /** Feature Controls service whose Configure sheet is open (the card's row). */
+  configure: ControlRecord | null;
+  openConfigure: (record: ControlRecord) => void;
+  closeConfigure: () => void;
+
   /** ProspevaAI sheet. `id` changes per open so the sheet resets. */
   ai: { open: boolean; request?: AIRequest; id: number };
   openAI: (request?: AIRequest) => void;
@@ -32,6 +37,10 @@ export const useUI = create<UIState>()(
       record: null,
       openRecord: (record, action) => set({ record, recordAction: action }),
       closeRecord: () => set({ record: null, recordAction: undefined }),
+
+      configure: null,
+      openConfigure: (configure) => set({ configure }),
+      closeConfigure: () => set({ configure: null }),
 
       ai: { open: false, id: 0 },
       openAI: (request) => set((s) => ({ ai: { open: true, request, id: s.ai.id + 1 } })),

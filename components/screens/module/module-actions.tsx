@@ -10,11 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { RecordPicker } from "@/components/common/record-picker";
 import { ResultView } from "@/components/common/result-view";
 import type { Screen, ScreenAction } from "@/lib/api/schemas";
 import { useScreenAction } from "@/lib/api/queries";
 import { screenActionFormSchema, type ScreenActionValues } from "@/lib/forms";
 import { useGo, useReadOnly } from "@/lib/navigation";
+import { REFERENCE_FIELDS } from "@/lib/reference-fields";
 import { useUI } from "@/lib/stores/ui";
 import { isObj } from "@/lib/values";
 
@@ -83,7 +85,15 @@ function ScreenActionSheet({ screen, action, onClose }: { screen: Screen; action
                         {f.label}
                         {!f.required && " (optional)"}
                       </FieldLabel>
-                      {f.options ? (
+                      {REFERENCE_FIELDS[f.key] ? (
+                        <Controller
+                          control={form.control}
+                          name={`fields.${f.key}`}
+                          render={({ field }) => (
+                            <RecordPicker id={id} source={REFERENCE_FIELDS[f.key]} value={field.value ?? ""} onChange={field.onChange} invalid={!!err} />
+                          )}
+                        />
+                      ) : f.options ? (
                         <Controller
                           control={form.control}
                           name={`fields.${f.key}`}
@@ -142,13 +152,17 @@ function ScreenActionSheet({ screen, action, onClose }: { screen: Screen; action
   );
 }
 
-/** The screen's buttons. Links navigate and AI actions open ProspevaAI; the rest open a sheet that calls the API. */
-export function ActionStrip({ screen }: { screen: Screen }) {
+/**
+ * The screen's buttons. Links navigate and AI actions open ProspevaAI; the rest open a sheet that calls the API.
+ * `skip` lists action keys a screen's extras handle with their own forms.
+ */
+export function ActionStrip({ screen, skip = [] }: { screen: Screen; skip?: string[] }) {
   const go = useGo();
   const openAI = useUI((s) => s.openAI);
   const [active, setActive] = useState<ScreenAction | null>(null);
-  if (!screen.actions.length) return null;
-  const hasPrimary = screen.actions.some((x) => x.primary);
+  const actions = screen.actions.filter((a) => !skip.includes(a.key));
+  if (!actions.length) return null;
+  const hasPrimary = actions.some((x) => x.primary);
   const run = (a: ScreenAction) => {
     if (a.kind === "link" && a.target) go(a.target);
     else if (a.kind === "ai") openAI({ prompt: a.label, label: a.label });
@@ -157,7 +171,7 @@ export function ActionStrip({ screen }: { screen: Screen }) {
   return (
     <>
       <div className="action-strip">
-        {screen.actions.map((a, i) => {
+        {actions.map((a, i) => {
           // A route with a :param needs a specific row, so it can't run from the screen.
           const needsRow = a.kind === "route" && !!a.route?.includes("/:");
           return (

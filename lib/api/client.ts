@@ -29,6 +29,8 @@ export class ApiError extends Error {
     message: string,
     /** HTTP status; 0 = network/config error, -1 = response did not match the expected shape. */
     public status: number,
+    /** The error response's `data`, e.g. `{ missing: [...] }` on a Configure submit. */
+    public data?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -80,7 +82,7 @@ export async function request<T extends z.ZodTypeAny>(
 
   if (!res.ok) {
     if (authed && res.status === 401) useAuth.getState().signOut();
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, json.data);
   }
 
   const parsed = schema.safeParse(json.data);

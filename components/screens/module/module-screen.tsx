@@ -11,8 +11,8 @@ import { splitPanels } from "./panels";
 import { PolicyCards } from "./policy-cards";
 import { RecordCards } from "./record-cards";
 import { ModuleRecords } from "./records-table";
+import { SCREEN_EXTRAS } from "../extras";
 import { ScreenToggles } from "./toggles";
-import { ViewAsUserLookup } from "./view-as-user";
 
 /**
  * Screens drawn as cards. The API's `layout` flag decides once it is sent (aws-dev only for now);
@@ -22,7 +22,7 @@ const CARD_SCREENS = new Set(["payment-rails", "feature-controls", "onboarding-k
 
 /** Generic screen, driven by GET /<slug> and its rows (/<slug>/records, or a dedicated list). */
 export function ModuleScreen({ page }: { page: PageDef }) {
-  const slug = page.key!;
+  const slug = page.key;
   const client = useQueryClient();
   const screen = useScreen(slug);
   const reload = () => void client.invalidateQueries({ queryKey: qk.module(slug) });
@@ -34,6 +34,8 @@ export function ModuleScreen({ page }: { page: PageDef }) {
   const panels = splitPanels(s.panels);
   const asCards = s.layout ? s.layout === "cards" : CARD_SCREENS.has(slug);
   const columns = s.table?.columns;
+  const extras = SCREEN_EXTRAS[slug];
+  const Extras = extras?.component;
 
   return (
     <>
@@ -49,7 +51,7 @@ export function ModuleScreen({ page }: { page: PageDef }) {
           ))}
         </div>
       )}
-      <ActionStrip screen={s} />
+      <ActionStrip screen={s} skip={extras?.handles} />
       {asCards ? (
         <RecordCards module={slug} columns={columns} />
       ) : (
@@ -65,7 +67,11 @@ export function ModuleScreen({ page }: { page: PageDef }) {
           <PolicyCards title="Approval policies" policies={s.policies} />
         </div>
       )}
-      {slug === "view-as-user" && <ViewAsUserLookup />}
+      {Extras && (
+        <div style={{ marginTop: 14 }}>
+          <Extras screen={s} />
+        </div>
+      )}
       {panels.bottom.length > 0 && <div style={{ display: "grid", gap: 14, marginTop: 14 }}>{panels.bottom}</div>}
     </>
   );

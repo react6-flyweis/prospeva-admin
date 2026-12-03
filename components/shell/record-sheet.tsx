@@ -17,6 +17,7 @@ import type { ControlRecord, RecordDetail } from "@/lib/api/schemas";
 import { useRecord, useRecordAction } from "@/lib/api/queries";
 import { recordActionSchema, type RecordActionValues } from "@/lib/forms";
 import { humanize, pageByKey } from "@/lib/modules";
+import { RECORD_DETAILS } from "@/components/screens/details";
 import { useUI } from "@/lib/stores/ui";
 import { isObj, str } from "@/lib/values";
 
@@ -32,6 +33,8 @@ export function RecordSheetHost() {
 function RecordSheet({ record, initialAction, onClose }: { record: ControlRecord | null; initialAction?: string; onClose: () => void }) {
   const detail = useRecord(record?.module, record?.reference, !!record?.hasDetail);
   const r = detail.data?.record ?? record;
+  // Lists with their own detail route (approvals, audit events…) render their own body.
+  const Custom = record ? RECORD_DETAILS[record.module] : undefined;
 
   return (
     <Sheet open={!!record} onOpenChange={(o) => !o && onClose()}>
@@ -55,15 +58,21 @@ function RecordSheet({ record, initialAction, onClose }: { record: ControlRecord
             </div>
             {/* Stack the detail cards (route, timeline, take action) with a gap between them. */}
             <div className="grid gap-3.5">
-              {detail.error && <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} />}
-              {detail.data ? <DetailSections detail={detail.data} /> : <CellList record={r} />}
-              {detail.isFetching && !detail.data && <DetailsSkeleton rows={3} label="Loading latest details…" />}
-              {r.actions.length > 0 ? (
-                <RecordActionForm record={r} initialAction={initialAction} />
+              {Custom ? (
+                <Custom record={r} />
               ) : (
-                <p className="muted" style={{ padding: "0 15px" }}>
-                  No actions are available for this record with your role and its current status.
-                </p>
+                <>
+                  {detail.error && <ErrorState message={detail.error.message} onRetry={() => detail.refetch()} />}
+                  {detail.data ? <DetailSections detail={detail.data} /> : <CellList record={r} />}
+                  {detail.isFetching && !detail.data && <DetailsSkeleton rows={3} label="Loading latest details…" />}
+                  {r.actions.length > 0 ? (
+                    <RecordActionForm record={r} initialAction={initialAction} />
+                  ) : (
+                    <p className="muted" style={{ padding: "0 15px" }}>
+                      No actions are available for this record with your role and its current status.
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </div>

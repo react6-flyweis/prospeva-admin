@@ -32,7 +32,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { ControlRecord, TableColumn } from "@/lib/api/schemas";
 import { recordFields, recordsToRows } from "@/lib/records";
 import { PAGE_SIZES, useTablePrefs } from "@/lib/stores/table-prefs";
-import { useExport } from "@/lib/use-export";
+import type { ExportFile } from "@/lib/api/schemas";
+import { useExport, useFileExport } from "@/lib/use-export";
 import { EmptyState } from "./states";
 
 /** Server-side paging and search. Omit for client-side (all rows already loaded). Sorting is always client-side. */
@@ -57,6 +58,8 @@ type Props = {
   onOpen: (record: ControlRecord) => void;
   exportName: string;
   server?: ServerPaging;
+  /** Exports the server builds. Without `selected`, picked rows are exported from the browser. */
+  serverExport?: { all: () => Promise<ExportFile>; selected?: (refs: string[]) => Promise<ExportFile> };
 };
 
 const selectColumn: ColumnDef<ControlRecord> = {
@@ -84,7 +87,7 @@ function useDebounced<T>(value: T, ms: number) {
   return v;
 }
 
-export function DataTable({ id, records, columns: columnDefs, onOpen, exportName, server }: Props) {
+export function DataTable({ id, records, columns: columnDefs, onOpen, exportName, server, serverExport }: Props) {
   const prefs = useTablePrefs(id);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [search, setSearch] = useState(server?.search ?? "");
@@ -93,6 +96,9 @@ export function DataTable({ id, records, columns: columnDefs, onOpen, exportName
   // Selected records by id, kept across server pages so "Export selected" can include them.
   const [picked, setPicked] = useState<Record<string, ControlRecord>>({});
   const exporter = useExport(exportName);
+  const allExporter = useFileExport();
+  const pickedExporter = useFileExport();
+  const exporting = exporter.isPending || allExporter.isPending || pickedExporter.isPending;
 
   // Server mode: send the search after typing stops.
   const debounced = useDebounced(search, 350);
@@ -239,13 +245,23 @@ export function DataTable({ id, records, columns: columnDefs, onOpen, exportName
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {serverExport && (
+          <Button variant="outline" disabled={exporting} onClick={() => allExporter.mutate(serverExport.all)}>
+            {allExporter.isPending && <Spinner />}
+            {allExporter.isPending ? "Exporting…" : server?.search ? "Export matching" : "Export all"}
+          </Button>
+        )}
         <Button
           variant="outline"
-          disabled={!selected.length || exporter.isPending}
-          onClick={() => exporter.mutate(() => recordsToRows(selected, columnDefs))}
+          disabled={!selected.length || exporting}
+          onClick={() => {
+            const pick = serverExport?.selected;
+            if (pick) pickedExporter.mutate(() => pick(selected.map((r) => r.reference)));
+            else exporter.mutate(() => recordsToRows(selected, columnDefs));
+          }}
         >
-          {exporter.isPending && <Spinner />}
-          {exporter.isPending ? "Exporting…" : `Export selected (${selected.length})`}
+          {(exporter.isPending || pickedExporter.isPending) && <Spinner />}
+          {exporter.isPending || pickedExporter.isPending ? "Exporting…" : `Export selected (${selected.length})`}
         </Button>
         <Button variant="outline" onClick={reset}>
           Reset table

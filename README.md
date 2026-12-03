@@ -68,7 +68,7 @@ components/
 - **Pending states:** forms submit with `mutateAsync`, so `formState.isSubmitting` disables the fields and shows a spinner. Exports go through `useExport`.
 - **Loading:** data loads show skeletons shaped like the real layout (`components/common/skeletons.tsx`). The inline spinner (`LoadingState`) is only for in-progress actions such as searching or the AI thinking.
 - **Not migrated yet:** `components/legacy/`: Revenue and Restrictions (no API yet, demo data in the browser).
-- **Reference:** `docs/admin-api/README.md` documents the admin API.
+- **Reference:** `docs/Prospeva_Admin_Control.postman_collection.aws-dev.json` lists the Admin Control API routes.
 
 ## Adding a screen
 

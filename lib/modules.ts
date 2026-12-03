@@ -30,9 +30,9 @@ import {
 
 /**
  * A screen in the admin app. `key` is its Admin Control API slug (`/adminControl/<key>`), which is also
- * its URL path (except Overview, served at "/"). null = no API (browser-local demo screen).
+ * its URL path (except Overview, served at "/").
  */
-export type PageDef = { slug: string; name: string; key: string | null; icon: LucideIcon };
+export type PageDef = { slug: string; name: string; key: string; icon: LucideIcon };
 
 const slugify = (name: string) =>
   name
@@ -43,8 +43,6 @@ const slugify = (name: string) =>
 
 /** A page backed by the API; its slug comes from the name unless given. */
 const p = (name: string, icon: LucideIcon, slug = slugify(name)): PageDef => ({ name, icon, slug, key: slug || "overview" });
-/** A demo page with no API. */
-const demo = (name: string, icon: LucideIcon): PageDef => ({ name, icon, slug: slugify(name), key: null });
 
 export const NAV: { group: string; items: PageDef[] }[] = [
   {
@@ -79,13 +77,13 @@ export const NAV: { group: string; items: PageDef[] }[] = [
     group: "Control",
     items: [
       p("Risk & Fraud", ShieldAlert),
-      demo("Account Restrictions", ShieldCheck),
+      p("Account Restrictions", ShieldCheck),
       p("Reconciliation", RefreshCw),
       p("Incident Command", Activity),
       p("Support Cases", Headphones),
       p("Partner Management", Building2),
       p("Fees & FX", SlidersHorizontal),
-      demo("Revenue & Settlements", CircleDollarSign),
+      p("Revenue & Settlements", CircleDollarSign),
       p("Compliance", ShieldCheck),
       p("Approvals", ClipboardCheck),
     ],
