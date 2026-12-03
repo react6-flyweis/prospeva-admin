@@ -6,6 +6,7 @@ import { ApprovalExtras } from "./approvals";
 import { AuditLogExtras } from "./audit-log";
 import { ReportsExtras } from "./reports";
 import { RolesAccessExtras } from "./roles-access";
+import { SettingsExtras } from "./settings";
 
 type Extra = {
   component: ComponentType<{ screen: Screen }>;
@@ -18,5 +19,6 @@ export const SCREEN_EXTRAS: Record<string, Extra> = {
   approvals: { component: ApprovalExtras },
   "audit-log": { component: AuditLogExtras, handles: ["verifySignature", "requestExport"] },
   "roles-access": { component: RolesAccessExtras, handles: ["invite", "reviewPermissions", "revokeSession"] },
+  settings: { component: SettingsExtras, handles: ["manageNotifications", "configureIntegrations", "reviewLimits"] },
   reports: { component: ReportsExtras, handles: ["runReport", "scheduleDelivery", "governedExport"] },
 };
