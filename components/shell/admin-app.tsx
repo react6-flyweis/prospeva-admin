@@ -7,12 +7,13 @@ import { Sparkles } from "lucide-react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useShell } from "@/lib/api/queries";
 import { pageFromPath, type PageDef } from "@/lib/modules";
-import { useEnvironment, useReadOnly } from "@/lib/navigation";
+import { useEnvironment } from "@/lib/navigation";
 import { useAuth } from "@/lib/stores/auth";
 import { useUI } from "@/lib/stores/ui";
 import { useHydrated } from "@/lib/use-hydrated";
+import { ConfigureSheetHost } from "@/components/screens/feature-configure/configure-sheet";
 import { AISheetHost } from "./ai-sheet";
-import { ModeContext, SearchContext } from "./contexts";
+import { DemoBar } from "./demo-bar";
 import { PageContent } from "./page-content";
 import { PageHead } from "./page-head";
 import { RecordSheetHost } from "./record-sheet";
@@ -36,17 +37,14 @@ export function AdminApp() {
 
 function Shell({ page }: { page: PageDef | undefined }) {
   const client = useQueryClient();
-  // Top-bar search text. The legacy demo screens also filter by it (SearchContext).
+  // Top-bar search text.
   const [query, setQuery] = useState("");
   const openAI = useUI((s) => s.openAI);
   const user = useAuth((s) => s.user);
   const shell = useShell();
   const env = useEnvironment();
-  const readOnly = useReadOnly();
 
   return (
-    <ModeContext.Provider value={readOnly}>
-      <SearchContext.Provider value={query}>
         <SidebarProvider className="app-shell" style={{ "--sidebar-width": "264px" } as React.CSSProperties}>
           <a className="skip-link" href="#workspace">
             Skip to workspace
@@ -55,13 +53,8 @@ function Shell({ page }: { page: PageDef | undefined }) {
           {/* min-w-0: a flex item may not grow past the viewport, so wide tables scroll inside .table-scroll instead of the page. */}
           <SidebarInset className="main min-w-0" id="workspace">
             <Topbar query={query} onQueryChange={setQuery} />
+            <DemoBar />
             <PageHead page={page} onRefresh={() => client.invalidateQueries()} onAI={() => openAI()} />
-            {page && !page.key && (
-              <div className="demo-banner" role="note">
-                <b>Demonstration</b>
-                <span>This screen has no backend API yet. Data and requests stay in this browser.</span>
-              </div>
-            )}
             <div className="content">
               <PageContent page={page} />
             </div>
@@ -78,9 +71,8 @@ function Shell({ page }: { page: PageDef | undefined }) {
             ProspevaAI
           </button>
           <RecordSheetHost />
+          <ConfigureSheetHost />
           <AISheetHost />
         </SidebarProvider>
-      </SearchContext.Provider>
-    </ModeContext.Provider>
   );
 }
