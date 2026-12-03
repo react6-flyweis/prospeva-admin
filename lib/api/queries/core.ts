@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/stores/auth";
-import { endpoints, type AIAsk, type RecordQuery } from "./endpoints";
+import { endpoints, type AIAsk, type RecordQuery } from "../endpoints";
 
 /** Query keys in one place. Invalidate `qk.module(slug)` to refresh everything for a screen. */
 export const qk = {
@@ -17,6 +17,9 @@ export const qk = {
   screen: (slug: string) => ["module", slug, "screen"] as const,
   records: (slug: string, q: RecordQuery = {}) => ["module", slug, "records", q] as const,
   record: (slug: string, ref: string) => ["module", slug, "record", ref] as const,
+  /** Under the Feature Controls module key, so a module refresh reloads the sheet too. */
+  fcWorkspace: (serviceRef: string) => ["module", "feature-controls", "workspace", serviceRef] as const,
+  fcLookup: (q: string) => ["module", "feature-controls", "lookup", q] as const,
 };
 
 // ---------------------------------------------------------------- reads
@@ -50,10 +53,10 @@ export const useViewAsUserSearch = (q: string) =>
 
 // ---------------------------------------------------------------- auth
 
-const errorToast = (e: Error) => toast.error(e.message);
+export const errorToast = (e: Error) => toast.error(e.message);
 
 /** Stores the session from MFA verify or the demo workspace. */
-function useStartSession() {
+export function useStartSession() {
   const signIn = useAuth((s) => s.signIn);
   const client = useQueryClient();
   return ({ accessToken, staff }: { accessToken: string; staff: Parameters<typeof signIn>[1] }) => {
@@ -91,10 +94,67 @@ export function useSignOut() {
   };
 }
 
+/** Demo acting role or reset: every screen may change, so refetch everything. */
+export function useDemoAction() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { kind: "role"; role: string } | { kind: "reset" }) => (v.kind === "role" ? endpoints.demoActingRole(v.role) : endpoints.demoReset()),
+    onSuccess: (r) => {
+      toast.success(r.message);
+      return client.invalidateQueries();
+    },
+    onError: errorToast,
+  });
+}
+
+/** Leaves the demo: ends it on the server, then signs out here. */
+export function useDemoExit() {
+  const signOut = useAuth((s) => s.signOut);
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => endpoints.demoExit().catch(() => null),
+    onSettled: () => {
+      signOut();
+      client.clear();
+    },
+  });
+}
+
+// ---------------------------------------------------------------- generic list and write (area screens)
+
+/**
+ * A list for an area screen. `key` goes under the module key so writes on that screen refresh it.
+ * `fetch` is an `endpoints.*` function; paging is 1-based.
+ */
+export function useApiList<T>(slug: string, key: string, fetch: (page: number) => Promise<T>, page = 1, enabled = true) {
+  return useQuery({ queryKey: ["module", slug, key, page], queryFn: () => fetch(page), placeholderData: keepPreviousData, enabled });
+}
+
+/** A read with no paging (detail, summary). */
+export function useApiRead<T>(slug: string, key: readonly unknown[], fetch: () => Promise<T>, enabled = true) {
+  return useQuery({ queryKey: ["module", slug, ...key], queryFn: fetch, enabled });
+}
+
+/**
+ * Runs one write (`() => endpoints.x(...)`) for an area screen: toasts the server's message, refreshes the
+ * screen. Errors toast unless `inlineErrors` (forms and dialogs show them themselves).
+ */
+export function useApiWrite(slug: string, opts: { inlineErrors?: boolean } = {}) {
+  const invalidate = useInvalidateModule();
+  return useMutation({
+    mutationFn: (call: () => Promise<{ status: number; message: string; data: unknown }>) => call(),
+    onSuccess: (r) => {
+      toast.success(doneMessage(r, "Done."));
+      return invalidate(slug);
+    },
+    onError: opts.inlineErrors ? undefined : errorToast,
+  });
+}
+
 // ---------------------------------------------------------------- writes
 
 /** After any write: refresh the screen, shell badges and overview. */
-function useInvalidateModule() {
+export function useInvalidateModule() {
   const client = useQueryClient();
   return (slug: string) =>
     Promise.all([
@@ -105,7 +165,7 @@ function useInvalidateModule() {
 }
 
 /** 202 means the server queued the change for a second approver. */
-const doneMessage = (r: { status: number; message: string }, fallback: string) =>
+export const doneMessage = (r: { status: number; message: string }, fallback: string) =>
   r.status === 202 ? r.message || "Sent for approval. A second approver must confirm it." : r.message || fallback;
 
 export function useRecordAction() {
@@ -146,4 +206,8 @@ export function useToggle() {
   });
 }
 
-export const useAIAsk = () => useMutation({ mutationFn: (body: AIAsk) => endpoints.aiAsk(body) });
+/** Each ask is saved as a thread, so the ProspevaAI screen's thread list refreshes. */
+export function useAIAsk() {
+  const invalidate = useInvalidateModule();
+  return useMutation({ mutationFn: (body: AIAsk) => endpoints.aiAsk(body), onSuccess: () => invalidate("prospeva-ai") });
+}

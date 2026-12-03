@@ -1,24 +1,9 @@
 import { z } from "zod";
+import { lenientArray, optText, scalar } from "./shared";
 
 // Response schemas for the Admin Control API (/api/v1/adminControl).
 // Built from live Render responses (Dec 2026); the backend's Postman collection for this API was not shared.
 // Objects are non-strict (extra fields are dropped), optional where the backend omits them.
-
-const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-/** Optional text the API sometimes sends as null. */
-const optText = z
-  .string()
-  .nullish()
-  .transform((v) => v ?? undefined);
-/** An array that drops items not matching `item` instead of failing (e.g. audit-log metrics arrive as raw Mongoose internals). */
-const lenientArray = <T extends z.ZodTypeAny>(item: T) =>
-  z
-    .array(z.unknown())
-    .default([])
-    .transform((xs) => xs.flatMap((x) => {
-      const r = item.safeParse(x);
-      return r.success ? [r.data as z.output<T>] : [];
-    }));
 
 // ---------------------------------------------------------------- auth
 
@@ -38,8 +23,14 @@ export const staffSchema = z.object({
 });
 export type Staff = z.infer<typeof staffSchema>;
 
-/** Step 1 of sign-in. The success shape was never captured, so only the challenge token is required. */
-export const signinChallengeSchema = z.object({ challengeToken: z.string().min(1) });
+/**
+ * Step 1 of sign-in: a `challengeToken` for the authenticator code, or an `enrollmentToken` when the
+ * account has no authenticator yet (set one up first).
+ */
+export const signinChallengeSchema = z
+  .object({ challengeToken: z.string().optional(), enrollmentToken: z.string().optional(), mfaRequired: z.boolean().optional() })
+  .refine((v) => v.challengeToken || v.enrollmentToken, "The sign-in response had no challenge or enrollment token.");
+export type SigninChallenge = z.infer<typeof signinChallengeSchema>;
 
 /** Step 2 of sign-in (and `/demo/start`): the access token and the staff member. */
 export const sessionTokenSchema = z.object({
@@ -72,6 +63,16 @@ export const shellSchema = z.object({
   nav: z.array(z.object({ section: z.string(), items: z.array(navItemSchema).default([]) })).default([]),
   footer: z.object({ environment: z.string().default("") }).partial().default({}),
   banner: z.string().optional(),
+  /** Only in demo sessions: the notice, the acting role (maker-checker uses a separate identity per role) and exit. */
+  demoBar: z
+    .object({
+      label: z.string().default("Demo"),
+      notice: z.string().default(""),
+      actingRoles: z.array(z.string()).default([]),
+      actingRole: z.string().optional(),
+      exit: z.object({ label: z.string().default("Exit demo") }).partial().nullish(),
+    })
+    .nullish(),
 });
 export type Shell = z.infer<typeof shellSchema>;
 
@@ -151,6 +152,9 @@ export const screenSchema = z.object({
   layout: z.enum(["cards", "table"]).optional(),
   /** Approvals: who must sign off on each kind of change. */
   policies: z.array(z.object({ key: z.string(), title: z.string(), label: z.string().default("") })).default([]),
+  /** Choices some screens send for their own forms (Reports: frequencies, datasets). */
+  frequencies: z.array(z.string()).optional(),
+  datasets: z.array(z.string()).optional(),
 });
 export type Screen = z.infer<typeof screenSchema>;
 
@@ -193,13 +197,6 @@ export type ControlRecord = z.output<typeof controlRecordSchema> & {
   hasDetail: boolean;
 };
 
-export const paginatedSchema = <T extends z.ZodTypeAny>(item: T) =>
-  z.object({
-    docs: z.array(item),
-    totalDocs: z.number().default(0),
-    page: z.number().default(1),
-    totalPages: z.number().default(1),
-  });
 export type RecordPage = { docs: ControlRecord[]; totalDocs: number; page: number; totalPages: number };
 
 /** GET /<slug>/records/:ref */

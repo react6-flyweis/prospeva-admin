@@ -1,7 +1,7 @@
 "use client";
 
 import { z } from "zod";
-import { ApiError, request, type Method } from "./client";
+import { ApiError, request, type Method } from "../client";
 import {
   aiAnswerSchema,
   aiScreenSchema,
@@ -20,10 +20,11 @@ import {
   type ControlRecord,
   type RecordDetail,
   type RecordPage,
-} from "./schemas";
+  exportFileSchema,
+} from "../schemas";
 
-const data = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data);
-const enc = encodeURIComponent;
+export const data = <T>(p: Promise<{ data: T }>) => p.then((r) => r.data);
+export const enc = encodeURIComponent;
 
 export type RecordQuery = { search?: string; status?: string; group?: string; page?: number; limit?: number };
 export type AIAsk = { prompt: string; capability?: string };
@@ -38,6 +39,9 @@ const LIST_PATHS: Record<string, string> = {
   "roles-access": "/roles-access/roles",
   "view-as-user": "/view-as-user/sessions",
 };
+
+/** Server CSV exports for screens whose rows come from LIST_PATHS; the others have none (the table builds the CSV). */
+const LIST_EXPORTS: Record<string, string> = { approvals: "/approvals/queue/export" };
 
 /** False for screens whose rows have no detail route (see LIST_PATHS). */
 export const hasRecordDetail = (slug: string) => !LIST_PATHS[slug];
@@ -74,7 +78,7 @@ const recordPage = paginatedSchema(controlRecordSchema);
 const flatPage = paginatedSchema(flatRowSchema);
 
 /** Plain API functions (no React). Use the hooks in ./queries.ts from components. */
-export const endpoints = {
+export const coreEndpoints = {
   // ---------------------------------------------------------- auth (two steps: password, then MFA code)
   signin: (identifier: string, password: string) =>
     data(request("POST", "/auth/signin", { schema: signinChallengeSchema, body: { identifier, password }, authed: false })),
@@ -82,6 +86,10 @@ export const endpoints = {
     data(request("POST", "/auth/mfa/verify", { schema: sessionTokenSchema, body: { challengeToken, code }, authed: false })),
   /** Sample workspace. Works on Render; aws-dev returns 403 "The demo workspace is disabled." */
   startDemo: () => data(request("POST", "/demo/start", { schema: sessionTokenSchema, body: {}, authed: false })),
+  /** Demo sessions: switch the acting identity (actor, requester, reviewer), wipe the demo's changes, or leave. */
+  demoActingRole: (role: string) => request("POST", "/demo/actingRole", { schema: anySchema, body: { role } }),
+  demoReset: () => request("POST", "/demo/reset", { schema: anySchema, body: {} }),
+  demoExit: () => request("POST", "/demo/exit", { schema: anySchema, body: {} }),
   signout: () => request("POST", "/auth/signout", { schema: anySchema, body: {} }),
   me: () => data(request("GET", "/auth/me", { schema: meSchema })),
 
@@ -96,6 +104,14 @@ export const endpoints = {
   aiScreen: () => data(request("GET", "/prospeva-ai", { schema: aiScreenSchema })),
   aiAsk: (body: AIAsk) => data(request("POST", "/prospeva-ai/ask", { schema: aiAnswerSchema, body })),
 
+  /** True when the screen's rows can be exported by the server (all rows matching the filters, or picked refs). */
+  hasServerExport: (slug: string) => !LIST_PATHS[slug] || !!LIST_EXPORTS[slug],
+  /** GET /<slug>/records/export: every row matching the search, status and group. */
+  exportRecords: (slug: string, query: Omit<RecordQuery, "page" | "limit"> = {}) =>
+    data(request("GET", LIST_EXPORTS[slug] ?? `/${slug}/records/export`, { schema: exportFileSchema, query })),
+  /** POST /<slug>/records/export: the picked rows only. */
+  exportSelectedRecords: (slug: string, refs: string[], group?: string) =>
+    data(request("POST", `/${slug}/records/export`, { schema: exportFileSchema, body: { refs, format: "csv", group } })),
   async records(slug: string, query: RecordQuery = {}): Promise<RecordPage> {
     const list = LIST_PATHS[slug];
     if (list) {

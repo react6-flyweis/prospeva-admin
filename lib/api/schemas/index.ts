@@ -1,0 +1,3 @@
+// Response schemas for the Admin Control API, one file per area.
+export * from "./shared";
+export * from "./core";
