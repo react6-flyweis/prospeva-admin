@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { downloadCSV } from "./csv";
+import { downloadCSV, downloadText } from "./csv";
 
 type ExportData = { headers: string[]; rows: string[][] };
 
@@ -22,6 +22,19 @@ export function useExport(name: string) {
       return data.rows.length;
     },
     onSuccess: (count) => toast.success(`Exported ${count} record${count === 1 ? "" : "s"}`),
+    onError: (e: Error) => toast.error(e.message || "Export failed"),
+  });
+}
+
+/** Same as useExport, for exports the server builds: `load` returns the file to save. */
+export function useFileExport() {
+  return useMutation({
+    mutationFn: async (load: () => Promise<{ filename: string; mime: string; content: string; rowCount?: number }>) => {
+      const [file] = await Promise.all([load(), wait(MIN_PENDING_MS)]);
+      downloadText(file);
+      return file.rowCount;
+    },
+    onSuccess: (count) => toast.success(count == null ? "Export downloaded" : `Exported ${count} record${count === 1 ? "" : "s"}`),
     onError: (e: Error) => toast.error(e.message || "Export failed"),
   });
 }

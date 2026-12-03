@@ -9,3 +9,13 @@ export function downloadCSV(name: string, headers: string[], rows: string[][]) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Saves a file the server generated (e.g. `{ filename, mime, content }` from an /export route) as it came. */
+export function downloadText(file: { filename: string; mime: string; content: string }) {
+  const url = URL.createObjectURL(new Blob([file.content], { type: file.mime }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
