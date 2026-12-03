@@ -11,19 +11,26 @@ import { Spinner } from "@/components/ui/spinner";
 import { Panel } from "@/components/common/display";
 import { DetailsSkeleton } from "@/components/common/skeletons";
 import { EmptyState } from "@/components/common/states";
-import { useViewAsUserSearch } from "@/lib/api/queries";
+import { ActionDialog } from "@/components/common/action-dialog";
+import { endpoints } from "@/lib/api/endpoints";
+import type { ViewAsUserSearch } from "@/lib/api/schemas";
+import { useApiWrite, useViewAsUserSearch } from "@/lib/api/queries";
+import { useReadOnly } from "@/lib/navigation";
 import { searchSchema, type SearchValues } from "@/lib/forms";
 
 /** Finds the people and organizations a support view can target (GET /view-as-user/search). */
 export function ViewAsUserLookup() {
   const [search, setSearch] = useState("");
+  const readOnly = useReadOnly();
+  const start = useApiWrite("view-as-user", { inlineErrors: true });
+  const [target, setTarget] = useState<ViewAsUserSearch["results"][number] | null>(null);
   const form = useForm<SearchValues>({ resolver: zodResolver(searchSchema), defaultValues: { search: "" } });
   const res = useViewAsUserSearch(search);
   const results = res.data?.results;
   const pending = res.isFetching;
   const error = form.formState.errors.search;
   return (
-    <div style={{ marginTop: 14 }}>
+    <div>
       <Panel title="Find a user or organization">
         <form className="flex gap-2.5 p-[15px]" onSubmit={form.handleSubmit((v) => setSearch(v.search))} noValidate aria-busy={pending}>
           <Field className="flex-1" data-invalid={!!error}>
@@ -65,17 +72,39 @@ export function ViewAsUserLookup() {
                   <dt>
                     {r.targetType} • {r.targetRef}
                   </dt>
-                  <dd>
-                    {r.targetName}
-                    {r.detail && <small className="block font-normal text-[#728096]">{r.detail}</small>}
+                  <dd className="flex items-start justify-between gap-2">
+                    <span>
+                      {r.targetName}
+                      {r.detail && <small className="block font-normal text-[#728096]">{r.detail}</small>}
+                    </span>
+                    <Button variant="outline" size="sm" disabled={readOnly} onClick={() => setTarget(r)}>
+                      Start view
+                    </Button>
                   </dd>
                 </div>
               ))}
             </dl>
-            <p className="muted mx-0">Use “Start audited read-only view” above, with a reason and case reference, to open a session.</p>
+            <p className="muted mx-0">Sessions are read-only, last 15 minutes and are logged. The user isn&apos;t asked for a password.</p>
           </div>
         )}
       </Panel>
+      {target && (
+        <ActionDialog
+          title={`View as ${target.targetName || target.targetRef}`}
+          description="Opens an audited, read-only session. Open it from the sessions table to see what the user sees."
+          fields={[
+            { key: "reason", label: "Reason", type: "textarea", required: true },
+            { key: "caseRef", label: "Support case", type: "record", required: true, source: { slug: "support-cases" } },
+          ]}
+          submitLabel="Start view"
+          onSubmit={(b) =>
+            start.mutateAsync(() =>
+              endpoints.startVasSession({ targetType: target.targetType, targetRef: target.targetRef, reason: String(b.reason), caseRef: String(b.caseRef) }),
+            )
+          }
+          onClose={() => setTarget(null)}
+        />
+      )}
     </div>
   );
 }

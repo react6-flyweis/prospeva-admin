@@ -5,6 +5,7 @@ import type { ControlRecord } from "@/lib/api/schemas";
 import { ApprovalDetailView } from "./approval-detail";
 import { AuditEventDetailView } from "./audit-event-detail";
 import { RoleDetailView } from "./role-detail";
+import { VasSessionDetailView } from "./vas-session-detail";
 
 /**
  * Record sheet bodies for lists whose rows have their own detail route (not /<slug>/records/:ref).
@@ -14,4 +15,5 @@ export const RECORD_DETAILS: Record<string, ComponentType<{ record: ControlRecor
   approvals: ApprovalDetailView,
   "audit-log": AuditEventDetailView,
   "roles-access": RoleDetailView,
+  "view-as-user": VasSessionDetailView,
 };

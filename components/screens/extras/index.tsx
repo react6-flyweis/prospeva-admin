@@ -8,6 +8,7 @@ import { EmployersExtras } from "./employers";
 import { ReportsExtras } from "./reports";
 import { RolesAccessExtras } from "./roles-access";
 import { SettingsExtras } from "./settings";
+import { ViewAsUserExtras } from "./view-as-user";
 
 type Extra = {
   component: ComponentType<{ screen: Screen }>;
@@ -18,6 +19,7 @@ type Extra = {
 /** Panels shown under a generic screen, by API slug: the screen's own routes beyond records and actions. */
 export const SCREEN_EXTRAS: Record<string, Extra> = {
   approvals: { component: ApprovalExtras },
+  "view-as-user": { component: ViewAsUserExtras, handles: ["start", "search", "elevate", "history"] },
   "audit-log": { component: AuditLogExtras, handles: ["verifySignature", "requestExport"] },
   "roles-access": { component: RolesAccessExtras, handles: ["invite", "reviewPermissions", "revokeSession"] },
   settings: { component: SettingsExtras, handles: ["manageNotifications", "configureIntegrations", "reviewLimits"] },
