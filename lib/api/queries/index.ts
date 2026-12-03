@@ -1,3 +1,4 @@
 // TanStack Query hooks, one file per area. Query keys live in `qk` (core.ts).
 export * from "./core";
 export * from "./feature-controls";
+export * from "./auth";
