@@ -12,3 +12,4 @@ export * from "./reports";
 export * from "./settings";
 export * from "./employers";
 export * from "./view-as-user";
+export * from "./pricing";

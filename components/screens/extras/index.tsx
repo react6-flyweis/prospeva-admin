@@ -6,6 +6,7 @@ import { ApprovalExtras } from "./approvals";
 import { AuditLogExtras } from "./audit-log";
 import { EmployersExtras } from "./employers";
 import { FeatureControlsExtras } from "./feature-controls";
+import { FeesFxExtras, PaymentRailsExtras } from "./pricing";
 import { ReportsExtras } from "./reports";
 import { RolesAccessExtras } from "./roles-access";
 import { SettingsExtras } from "./settings";
@@ -26,5 +27,7 @@ export const SCREEN_EXTRAS: Record<string, Extra> = {
   settings: { component: SettingsExtras, handles: ["manageNotifications", "configureIntegrations", "reviewLimits"] },
   employers: { component: EmployersExtras },
   "feature-controls": { component: FeatureControlsExtras },
+  "payment-rails": { component: PaymentRailsExtras },
+  "fees-fx": { component: FeesFxExtras },
   reports: { component: ReportsExtras, handles: ["runReport", "scheduleDelivery", "governedExport"] },
 };
