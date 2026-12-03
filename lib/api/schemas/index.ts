@@ -13,3 +13,4 @@ export * from "./settings";
 export * from "./employers";
 export * from "./view-as-user";
 export * from "./pricing";
+export * from "./notifications";
