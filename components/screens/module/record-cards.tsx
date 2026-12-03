@@ -9,15 +9,24 @@ import type { ControlRecord, TableColumn } from "@/lib/api/schemas";
 import { useModuleRecords } from "@/lib/api/queries";
 import { humanize } from "@/lib/modules";
 import { useUI } from "@/lib/stores/ui";
+import { StageSwitch } from "../feature-configure/stage-switch";
 import { str } from "@/lib/values";
 
 /** Most cards shown on one screen; card screens hold a handful of rows. */
 const CARD_LIMIT = 100;
 
+/** Card screens with a Configure sheet of their own (GET /<slug>/records/:ref/workspace). */
+const CONFIGURE_SCREENS = new Set(["feature-controls"]);
+const isConfigure = (a: { key: string; label: string }) => /configure/i.test(a.key) || /configure/i.test(a.label);
+
 const ROUTE_LABELS: Record<string, string> = { priority: "Route priority", supports: "Supports", fallback: "Fallback", costModel: "Cost model" };
 
 function RecordCard({ record: r, columns }: { record: ControlRecord; columns?: TableColumn[] }) {
   const openRecord = useUI((s) => s.openRecord);
+  const openConfigure = useUI((s) => s.openConfigure);
+  const configurable = CONFIGURE_SCREENS.has(r.module);
+  // The Configure sheet replaces any "configure" row action the server sends.
+  const actions = configurable ? r.actions.filter((a) => !isConfigure(a)) : r.actions;
   // Show cells in the screen's column order; title and status have their own places on the card.
   const keys = columns?.length ? columns.map((c) => c.key).filter((k) => k in r.cells) : Object.keys(r.cells);
   const label = (k: string) => columns?.find((c) => c.key === k)?.label ?? humanize(k);
@@ -25,8 +34,14 @@ function RecordCard({ record: r, columns }: { record: ControlRecord; columns?: T
     <Panel
       title={r.title || r.reference}
       action={
-        // No API changes a row's switch; it only shows the state.
-        r.enabled !== undefined ? <Switch aria-label={`${r.title} is ${r.enabled ? "on" : "off"}`} checked={r.enabled} disabled /> : <Status value={r.status ?? ""} />
+        // Feature Controls stage on/off changes from the switch; elsewhere no API changes it, so it only shows the state.
+        r.enabled === undefined ? (
+          <Status value={r.status ?? ""} />
+        ) : configurable ? (
+          <StageSwitch record={r} />
+        ) : (
+          <Switch aria-label={`${r.title} is ${r.enabled ? "on" : "off"}`} checked={r.enabled} disabled />
+        )
       }
     >
       <dl>
@@ -46,7 +61,12 @@ function RecordCard({ record: r, columns }: { record: ControlRecord; columns?: T
       <div className="feature-state flex-wrap">
         {r.enabled !== undefined && <Status value={r.status ?? (r.enabled ? "Active" : "Paused")} />}
         <div className="flex flex-wrap gap-2">
-          {r.actions.map((a) => (
+          {configurable && (
+            <Button variant="outline" size="sm" onClick={() => openConfigure(r)}>
+              Configure
+            </Button>
+          )}
+          {actions.map((a) => (
             <Button key={a.key} variant="outline" size="sm" onClick={() => openRecord(r, a.key)}>
               {a.label}
             </Button>
