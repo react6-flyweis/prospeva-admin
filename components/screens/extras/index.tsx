@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import type { Screen } from "@/lib/api/schemas";
 import { ApprovalExtras } from "./approvals";
 import { AuditLogExtras } from "./audit-log";
+import { EmployersExtras } from "./employers";
 import { ReportsExtras } from "./reports";
 import { RolesAccessExtras } from "./roles-access";
 import { SettingsExtras } from "./settings";
@@ -20,5 +21,6 @@ export const SCREEN_EXTRAS: Record<string, Extra> = {
   "audit-log": { component: AuditLogExtras, handles: ["verifySignature", "requestExport"] },
   "roles-access": { component: RolesAccessExtras, handles: ["invite", "reviewPermissions", "revokeSession"] },
   settings: { component: SettingsExtras, handles: ["manageNotifications", "configureIntegrations", "reviewLimits"] },
+  employers: { component: EmployersExtras },
   reports: { component: ReportsExtras, handles: ["runReport", "scheduleDelivery", "governedExport"] },
 };
