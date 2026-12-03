@@ -8,6 +8,7 @@ import { revenueEndpoints } from "./revenue";
 import { approvalEndpoints } from "./approvals";
 import { auditEndpoints } from "./audit";
 import { rolesEndpoints } from "./roles";
+import { reportsEndpoints } from "./reports";
 
 export * from "./auth";
 export * from "./core";
@@ -17,6 +18,7 @@ export * from "./revenue";
 export * from "./approvals";
 export * from "./audit";
 export * from "./roles";
+export * from "./reports";
 
 /** Plain API functions (no React), one file per area. Use the hooks in ../queries from components. */
-export const endpoints = { ...coreEndpoints, ...authEndpoints, ...featureControlsEndpoints, ...restrictionEndpoints, ...revenueEndpoints, ...approvalEndpoints, ...auditEndpoints, ...rolesEndpoints };
+export const endpoints = { ...coreEndpoints, ...authEndpoints, ...featureControlsEndpoints, ...restrictionEndpoints, ...revenueEndpoints, ...approvalEndpoints, ...auditEndpoints, ...rolesEndpoints, ...reportsEndpoints };
