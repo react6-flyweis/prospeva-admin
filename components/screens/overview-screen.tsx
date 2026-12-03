@@ -4,7 +4,6 @@ import { AlertTriangle, ChevronRight, Network, Sparkles } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Item, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
-import { Progress } from "@/components/ui/progress";
 import { MetricGrid, Panel, Status } from "@/components/common/display";
 import { OverviewSkeleton } from "@/components/common/skeletons";
 import { EmptyState, ErrorState } from "@/components/common/states";
@@ -13,6 +12,7 @@ import { str, isObj } from "@/lib/values";
 import { useOverview } from "@/lib/api/queries";
 import { useGo } from "@/lib/navigation";
 import { useUI } from "@/lib/stores/ui";
+import { MoneyMovementPanel } from "./money-movement";
 import { RecordsTable } from "./module/records-table";
 
 export function OverviewScreen() {
@@ -45,28 +45,7 @@ export function OverviewScreen() {
         </Alert>
       )}
       <div className="grid-main">
-        {o.moneyMovement && (
-          <Panel title={o.moneyMovement.processedLabel === "Processed value" ? "Money movement" : o.moneyMovement.processedLabel}>
-            <div className="chart" style={{ minHeight: 0 }}>
-              <div className="chart-total">
-                <span>{o.moneyMovement.processedLabel}</span>
-                <strong>{o.moneyMovement.processedValue}</strong>
-                <em>{o.moneyMovement.change}</em>
-              </div>
-              <div style={{ flex: 1, display: "grid", gap: 14, alignContent: "center" }}>
-                {o.moneyMovement.mix.map((b) => (
-                  <div key={b.label}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 6 }}>
-                      <span>{b.label}</span>
-                      <b>{b.pct}%</b>
-                    </div>
-                    <Progress value={b.pct} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Panel>
-        )}
+        <MoneyMovementPanel />
         <Panel
           title="Rail health"
           action={
