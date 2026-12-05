@@ -6,6 +6,7 @@ import { AuthCard } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useStartDemo } from "@/lib/api/queries";
+import { DEMO_ENABLED } from "@/lib/features";
 import { EnrollStep } from "./enroll-step";
 import { MfaStep } from "./mfa-step";
 import { PasswordStep } from "./password-step";
@@ -26,10 +27,28 @@ const DESCRIPTIONS: Record<Step["kind"], string> = {
   reset: "Reset your password with a code sent to your account.",
 };
 
-/** Sign-in: password, then the authenticator code (or authenticator setup); password reset; the sample workspace where allowed. */
+/** Opens the sample workspace (`POST /demo/start`). Only shown when `DEMO_ENABLED`. */
+function SampleWorkspace({ onDone }: { onDone: () => void }) {
+  const demo = useStartDemo();
+  return (
+    <div className="mt-4 border-t pt-4 text-center">
+      <Button variant="outline" className="w-full" disabled={demo.isPending} onClick={() => demo.mutate(undefined, { onSuccess: onDone })}>
+        {demo.isPending && <Spinner />}
+        {demo.isPending ? "Opening…" : "Open the sample workspace"}
+      </Button>
+      <p className="mt-2 mb-0 text-xs text-muted-foreground">Sample data only. Not available on every environment.</p>
+      {demo.error && (
+        <p className="form-error" role="alert">
+          {demo.error.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Sign-in: password, then the authenticator code (or authenticator setup); password reset; the sample workspace when enabled. */
 export function SignIn() {
   const router = useRouter();
-  const demo = useStartDemo();
   const [step, setStep] = useState<Step>({ kind: "password" });
   const done = () => router.replace(nextPath());
   const toPassword = () => setStep({ kind: "password" });
@@ -45,18 +64,7 @@ export function SignIn() {
             onResult={(r) => setStep(r.challengeToken ? { kind: "mfa", token: r.challengeToken } : { kind: "enroll", token: r.enrollmentToken! })}
             onForgot={() => setStep({ kind: "reset" })}
           />
-          <div className="mt-4 border-t pt-4 text-center">
-            <Button variant="outline" className="w-full" disabled={demo.isPending} onClick={() => demo.mutate(undefined, { onSuccess: done })}>
-              {demo.isPending && <Spinner />}
-              {demo.isPending ? "Opening…" : "Open the sample workspace"}
-            </Button>
-            <p className="mt-2 mb-0 text-xs text-muted-foreground">Sample data only. Not available on every environment.</p>
-            {demo.error && (
-              <p className="form-error" role="alert">
-                {demo.error.message}
-              </p>
-            )}
-          </div>
+          {DEMO_ENABLED && <SampleWorkspace onDone={done} />}
         </>
       )}
     </AuthCard>

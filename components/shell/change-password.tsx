@@ -9,8 +9,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useChangePassword } from "@/lib/api/queries";
 import { changePasswordSchema, type ChangePasswordValues } from "@/lib/forms";
 
-/** PUT /auth/changePassword. Not available in the demo workspace (the server answers 403). */
-export function ChangePasswordForm({ disabled }: { disabled?: boolean }) {
+/** PUT /auth/changePassword. */
+export function ChangePasswordForm() {
   const change = useChangePassword();
   const form = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -28,7 +28,7 @@ export function ChangePasswordForm({ disabled }: { disabled?: boolean }) {
 
   return (
     <form onSubmit={onSubmit} noValidate aria-busy={isSubmitting}>
-      <fieldset disabled={isSubmitting || disabled} className="contents">
+      <fieldset disabled={isSubmitting} className="contents">
         <Field className="form-field" data-invalid={!!errors.currentPassword}>
           <FieldLabel htmlFor="pw-current" className="font-normal">
             Current password
@@ -56,7 +56,6 @@ export function ChangePasswordForm({ disabled }: { disabled?: boolean }) {
             {errors.root.message}
           </p>
         )}
-        {disabled && <p className="muted mx-0">Passwords can&apos;t be changed in the demo workspace.</p>}
         <Button type="submit">
           {isSubmitting && <Spinner />}
           Change password

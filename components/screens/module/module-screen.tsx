@@ -6,7 +6,9 @@ import { ModuleSkeleton } from "@/components/common/skeletons";
 import { ErrorState } from "@/components/common/states";
 import { qk, useScreen } from "@/lib/api/queries";
 import { humanize, type PageDef } from "@/lib/modules";
+import { KycQueue } from "./kyc-queue";
 import { ActionStrip } from "./module-actions";
+import { RailCards } from "./rail-cards";
 import { splitPanels } from "./panels";
 import { PolicyCards } from "./policy-cards";
 import { RecordCards } from "./record-cards";
@@ -53,7 +55,13 @@ export function ModuleScreen({ page }: { page: PageDef }) {
       )}
       <ActionStrip screen={s} skip={extras?.handles} />
       {asCards ? (
-        <RecordCards module={slug} columns={columns} />
+        slug === "onboarding-kyc" ? (
+          <KycQueue module={slug} columns={columns} />
+        ) : slug === "payment-rails" ? (
+          <RailCards module={slug} columns={columns} />
+        ) : (
+          <RecordCards module={slug} columns={columns} />
+        )
       ) : (
         s.table && <ModuleRecords module={slug} title={s.table.tableTitle || `${s.title} records`} columns={columns} />
       )}

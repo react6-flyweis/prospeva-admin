@@ -5,3 +5,5 @@ export * from "./restrictions";
 export * from "./revenue";
 export * from "./auth";
 export * from "./notifications";
+export * from "./workspace";
+export * from "./operations";

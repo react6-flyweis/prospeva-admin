@@ -10,18 +10,19 @@ import { useModuleRecords } from "@/lib/api/queries";
 import type { RecordSource } from "@/lib/reference-fields";
 import { cn } from "@/lib/utils";
 import { str } from "@/lib/values";
+import { RecordRowsSkeleton } from "./skeletons";
 
-type Option = { value: string; label: string };
+export type RecordOption = { value: string; label: string; record: ControlRecord };
 
-const SEARCH_DELAY_MS = 300;
+export const SEARCH_DELAY_MS = 300;
 const LIMIT = 20;
 
 /** Reference, then the title (or first cell when rows have none), then the status. */
-function optionOf(r: ControlRecord, valueOf: RecordSource["value"]): Option {
+export function optionOf(r: ControlRecord, valueOf: RecordSource["value"]): RecordOption {
   const name = r.title || str(Object.values(r.cells)[0] ?? "");
   const value = valueOf === "title" ? r.title || r.reference : r.reference;
   const label = valueOf === "title" ? value : [r.reference, name].filter(Boolean).join(" · ");
-  return { value, label: r.status ? `${label} (${r.status})` : label };
+  return { value, label: r.status ? `${label} (${r.status})` : label, record: r };
 }
 
 type Props = {
@@ -32,18 +33,20 @@ type Props = {
   invalid?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  /** Called with the whole record when one is picked, e.g. to show its details. */
+  onRecord?: (record: ControlRecord) => void;
 };
 
 /**
  * Pick a record of another screen instead of typing its reference. Searches the server as you type.
  * Radix Popover + cmdk (the shadcn combobox), so it works inside Radix dialogs and sheets.
  */
-export function RecordPicker({ id, source, value, onChange, invalid, disabled, placeholder = "Choose…" }: Props) {
+export function RecordPicker({ id, source, value, onChange, invalid, disabled, placeholder = "Choose…", onRecord }: Props) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   // The label of the last pick, so it still shows after the search changes.
-  const [picked, setPicked] = useState<Option | null>(null);
+  const [picked, setPicked] = useState<RecordOption | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setSearch(input), SEARCH_DELAY_MS);
     return () => clearTimeout(t);
@@ -51,6 +54,8 @@ export function RecordPicker({ id, source, value, onChange, invalid, disabled, p
 
   const res = useModuleRecords(source.slug, { search: search || undefined, limit: LIMIT }, { enabled: open || !!value });
   const options = (res.data?.docs ?? []).map((r) => optionOf(r, source.value));
+  // A new search shows skeleton rows instead of the previous matches.
+  const loading = res.isFetching && (!res.data || res.isPlaceholderData);
   const label = options.find((o) => o.value === value)?.label ?? (picked?.value === value ? picked.label : value);
 
   return (
@@ -75,14 +80,15 @@ export function RecordPicker({ id, source, value, onChange, invalid, disabled, p
         <Command shouldFilter={false}>
           <CommandInput placeholder="Search by reference or name…" value={input} onValueChange={setInput} />
           <CommandList>
-            <CommandEmpty>{res.isFetching ? "Searching…" : "No matches."}</CommandEmpty>
-            {options.map((o) => (
+            {loading ? <RecordRowsSkeleton bordered={false} /> : <CommandEmpty>No matches.</CommandEmpty>}
+            {!loading && options.map((o) => (
               <CommandItem
                 key={o.value}
                 value={o.value}
                 onSelect={() => {
                   setPicked(o);
                   onChange(o.value);
+                  onRecord?.(o.record);
                   setOpen(false);
                 }}
               >

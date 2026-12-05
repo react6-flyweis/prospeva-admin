@@ -12,7 +12,6 @@ import { MySessions } from "./my-sessions";
 export function ProfileDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const me = useMe();
   const s = me.data?.staff;
-  const demo = !!(s?.isDemo || me.data?.session.demo);
   const rows: [string, string | undefined][] = s
     ? [
         ["Name", s.fullName],
@@ -56,7 +55,7 @@ export function ProfileDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             )}
           </TabsContent>
           <TabsContent value="password">
-            <ChangePasswordForm disabled={demo} />
+            <ChangePasswordForm />
           </TabsContent>
           <TabsContent value="sessions">
             <MySessions enabled={open} />

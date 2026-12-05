@@ -50,6 +50,24 @@ type Options<T extends z.ZodTypeAny> = {
 
 export type Envelope<T> = { status: number; message: string; data: T; raw: Record<string, unknown> };
 
+/** Fetches a file the API sends as raw bytes (not in the JSON envelope). Errors still come as JSON. */
+export async function requestFile(path: string): Promise<Blob> {
+  if (!API_URL) throw new ApiError("NEXT_PUBLIC_ADMIN_API_URL is missing or not a valid URL. Set it to the backend's domain in .env.", 0);
+  const token = useAuth.getState().token;
+  let res: Response;
+  try {
+    res = await fetch(API_URL + path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ApiError("Could not reach the Prospeva API. Check your connection and try again.", 0);
+  }
+  if (!res.ok) {
+    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (res.status === 401) useAuth.getState().signOut();
+    throw new ApiError(typeof json.message === "string" ? json.message : res.statusText || "Download failed", res.status, json.data);
+  }
+  return res.blob();
+}
+
 /**
  * Calls the API, unwraps `{ status, message, data }` and validates `data` with `schema`.
  * Errors come back as `{ message }`. 401 signs the user out (the app shell then redirects to /login);

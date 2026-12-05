@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Panel, Status } from "@/components/common/display";
-import { RecordsSkeleton } from "@/components/common/skeletons";
+import { CardsSkeleton } from "@/components/common/skeletons";
 import { EmptyState, ErrorState } from "@/components/common/states";
 import type { ControlRecord, TableColumn } from "@/lib/api/schemas";
 import { useModuleRecords } from "@/lib/api/queries";
@@ -21,15 +21,22 @@ const isConfigure = (a: { key: string; label: string }) => /configure/i.test(a.k
 
 const ROUTE_LABELS: Record<string, string> = { priority: "Route priority", supports: "Supports", fallback: "Fallback", costModel: "Cost model" };
 
+/** A card's fields as [label, value], in the screen's column order, then any route details. */
+export function cardFields(r: ControlRecord, columns?: TableColumn[]): [string, string][] {
+  const keys = columns?.length ? columns.map((c) => c.key).filter((k) => k in r.cells) : Object.keys(r.cells);
+  const label = (k: string) => columns?.find((c) => c.key === k)?.label ?? humanize(k);
+  return [
+    ...keys.map((k) => [label(k), str(r.cells[k]) || "—"] as [string, string]),
+    ...Object.entries(r.route ?? {}).map(([k, v]) => [ROUTE_LABELS[k] ?? humanize(k), Array.isArray(v) ? v.join(", ") : str(v)] as [string, string]),
+  ];
+}
+
 function RecordCard({ record: r, columns }: { record: ControlRecord; columns?: TableColumn[] }) {
   const openRecord = useUI((s) => s.openRecord);
   const openConfigure = useUI((s) => s.openConfigure);
   const configurable = CONFIGURE_SCREENS.has(r.module);
   // The Configure sheet replaces any "configure" row action the server sends.
   const actions = configurable ? r.actions.filter((a) => !isConfigure(a)) : r.actions;
-  // Show cells in the screen's column order; title and status have their own places on the card.
-  const keys = columns?.length ? columns.map((c) => c.key).filter((k) => k in r.cells) : Object.keys(r.cells);
-  const label = (k: string) => columns?.find((c) => c.key === k)?.label ?? humanize(k);
   return (
     <Panel
       title={r.title || r.reference}
@@ -45,16 +52,10 @@ function RecordCard({ record: r, columns }: { record: ControlRecord; columns?: T
       }
     >
       <dl>
-        {keys.map((k) => (
+        {cardFields(r, columns).map(([k, v]) => (
           <div key={k}>
-            <dt>{label(k)}</dt>
-            <dd>{str(r.cells[k]) || "—"}</dd>
-          </div>
-        ))}
-        {Object.entries(r.route ?? {}).map(([k, v]) => (
-          <div key={`route-${k}`}>
-            <dt>{ROUTE_LABELS[k] ?? humanize(k)}</dt>
-            <dd>{Array.isArray(v) ? v.join(", ") : str(v)}</dd>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
           </div>
         ))}
       </dl>
@@ -87,7 +88,7 @@ function RecordCard({ record: r, columns }: { record: ControlRecord; columns?: T
 export function RecordCards({ module, columns }: { module: string; columns?: TableColumn[] }) {
   const res = useModuleRecords(module, { limit: CARD_LIMIT });
   if (res.error && !res.data) return <ErrorState message={res.error.message} onRetry={() => res.refetch()} />;
-  if (!res.data) return <RecordsSkeleton label="Loading…" />;
+  if (!res.data) return <CardsSkeleton />;
   if (!res.data.docs.length) return <EmptyState description="No records yet." />;
   return (
     <div className="feature-grid" style={{ marginBottom: 14 }}>

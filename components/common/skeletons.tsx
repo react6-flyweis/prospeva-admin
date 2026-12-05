@@ -232,3 +232,53 @@ export function MessageSkeleton({ label = "Loading…" }: { label?: string }) {
 export function TextSkeleton({ className = "h-[21px] w-72" }: { className?: string }) {
   return <Skeleton className={className} aria-hidden="true" />;
 }
+
+/** Card screens (Onboarding & KYC, Payment Rails, Feature Controls): a two-column grid of cards. */
+export function CardsSkeleton({ count = 4, label = "Loading…" }: { count?: number; label?: string }) {
+  return (
+    <Loading label={label}>
+      <div className="mb-3.5 grid grid-cols-2 gap-3.5 max-[900px]:grid-cols-1">
+        {range(count).map((i) => (
+          <div key={i} className="rounded-xl border border-border bg-white p-4">
+            <div className="flex items-center gap-[11px]">
+              <Skeleton className="size-[42px] shrink-0 rounded-[10px]" />
+              <div className="grid flex-1 gap-1.5">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-6 w-16 rounded-full" />
+            </div>
+            <div className="my-3.5 grid">
+              {range(3).map((j) => (
+                <div key={j} className="flex justify-between gap-4 border-t border-border py-[11px]">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-[7px]">
+              <Skeleton className="h-8 w-16" />
+              <Skeleton className="h-8 w-24" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Loading>
+  );
+}
+
+/** Matching records in a record list or picker while the search runs. */
+export function RecordRowsSkeleton({ rows = 3, label = "Searching…", bordered = true }: { rows?: number; label?: string; bordered?: boolean }) {
+  return (
+    <Loading label={label}>
+      <div className="flex flex-col gap-1.5">
+        {range(rows).map((i) => (
+          <div key={i} className={bordered ? "rounded-md border border-[#dbe3f0] bg-[#f8faff] p-3" : "px-2 py-1.5"}>
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="mt-2 h-3 w-4/5" />
+          </div>
+        ))}
+      </div>
+    </Loading>
+  );
+}
