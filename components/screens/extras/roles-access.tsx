@@ -26,7 +26,7 @@ export function RolesAccessExtras() {
         fetch={endpoints.staff}
         rowKey={(s) => s.id}
         columns={[
-          { key: "fullName", label: "Name", render: (s) => `${s.fullName}${s.isDemo ? " (demo)" : ""}` },
+          { key: "fullName", label: "Name", render: (s) => s.fullName },
           { key: "username", label: "Username" },
           { key: "team", label: "Team" },
           { key: "displayRole", label: "Role" },

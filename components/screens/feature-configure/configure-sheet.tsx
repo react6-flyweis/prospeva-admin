@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DetailsSkeleton, TextSkeleton } from "@/components/common/skeletons";
 import { ErrorState } from "@/components/common/states";
-import { Pill } from "@/components/common/display";
 import { Steps } from "@/components/common/steps";
 import { useFcWorkspace } from "@/lib/api/queries";
 import type { ControlRecord, FcRequest } from "@/lib/api/schemas";
@@ -56,11 +55,6 @@ function ConfigureSheet({ service, onClose }: { service: ControlRecord; onClose:
           <SheetTitle>{w?.title || (ws.isPending ? <TextSkeleton className="h-[21px] w-64" /> : `${service.title || service.reference} configuration`)}</SheetTitle>
           <SheetDescription>
             {w?.subtitle ?? service.reference}
-            {w?.demo && (
-              <Pill tone="blue" className="ml-2 align-middle">
-                Demonstration
-              </Pill>
-            )}
           </SheetDescription>
         </SheetHeader>
 
