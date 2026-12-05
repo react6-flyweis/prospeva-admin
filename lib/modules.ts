@@ -12,6 +12,7 @@ import {
   Gauge,
   HandCoins,
   Headphones,
+  Inbox,
   Landmark,
   LayoutDashboard,
   Network,
@@ -76,6 +77,7 @@ export const NAV: { group: string; items: PageDef[] }[] = [
   {
     group: "Control",
     items: [
+      p("Operations Center", Inbox, "operations"),
       p("Risk & Fraud", ShieldAlert),
       p("Account Restrictions", ShieldCheck),
       p("Reconciliation", RefreshCw),
