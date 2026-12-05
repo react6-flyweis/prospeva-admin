@@ -1,12 +1,25 @@
 "use client";
 
-import { RefreshCw, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TextSkeleton } from "@/components/common/skeletons";
 import { useOpsHub, useScreen } from "@/lib/api/queries";
-import type { PageDef } from "@/lib/modules";
+import { hrefFor, type PageDef } from "@/lib/modules";
 
-export function PageHead({ page, onRefresh, onAI }: { page: PageDef | undefined; onRefresh: () => void; onAI: () => void }) {
+export function PageHead({
+  page,
+  previous,
+  onRefresh,
+  onAI,
+}: {
+  page: PageDef | undefined;
+  /** The page visited before this one, for the "Back to" link. */
+  previous?: PageDef;
+  onRefresh: () => void;
+  onAI: () => void;
+}) {
+  const router = useRouter();
   // Overview and ProspevaAI load their own screen data; the shared cache gives the subtitle for free.
   // Operations Center has its own hub response (not the generic screen shape).
   const isOps = page?.key === "operations";
@@ -19,6 +32,12 @@ export function PageHead({ page, onRefresh, onAI }: { page: PageDef | undefined;
     <div className="page-head">
       <div>
         <div className="breadcrumbs">
+          {previous && previous.slug !== page?.slug && (
+            <Button variant="link" className="h-auto min-h-0 p-0 text-[14px]" onClick={() => router.push(hrefFor(previous))}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              Back to {previous.name}
+            </Button>
+          )}
           <span>Admin / {title}</span>
         </div>
         <h1>{title}</h1>
