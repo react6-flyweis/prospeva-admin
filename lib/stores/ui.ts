@@ -4,6 +4,9 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { ControlRecord } from "@/lib/api/schemas";
 
+/** What the workspace sheet is open for: a screen, one of its action keys, and the record if any. */
+export type WorkspaceTarget = { screen: string; action: string; record?: string };
+
 export type AIRequest = { prompt?: string; capability?: string; context?: string; label?: string };
 
 type UIState = {
@@ -21,6 +24,12 @@ type UIState = {
   configure: ControlRecord | null;
   openConfigure: (record: ControlRecord) => void;
   closeConfigure: () => void;
+
+  /** Workspace side sheet (review requests). Opens over the record sheet. */
+  workspace: (WorkspaceTarget & { id: number }) | null;
+  workspaceOpens: number;
+  openWorkspace: (target: WorkspaceTarget) => void;
+  closeWorkspace: () => void;
 
   /** ProspevaAI sheet. `id` changes per open so the sheet resets. */
   ai: { open: boolean; request?: AIRequest; id: number };
@@ -41,6 +50,12 @@ export const useUI = create<UIState>()(
       configure: null,
       openConfigure: (configure) => set({ configure }),
       closeConfigure: () => set({ configure: null }),
+
+      workspace: null,
+      workspaceOpens: 0,
+      // `id` changes per open so the sheet starts fresh.
+      openWorkspace: (target) => set((s) => ({ workspace: { ...target, id: s.workspaceOpens + 1 }, workspaceOpens: s.workspaceOpens + 1 })),
+      closeWorkspace: () => set({ workspace: null }),
 
       ai: { open: false, id: 0 },
       openAI: (request) => set((s) => ({ ai: { open: true, request, id: s.ai.id + 1 } })),

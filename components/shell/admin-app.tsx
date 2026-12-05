@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/stores/auth";
 import { useUI } from "@/lib/stores/ui";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ConfigureSheetHost } from "@/components/screens/feature-configure/configure-sheet";
+import { WorkspaceSheetHost } from "@/components/screens/workspace/workspace-sheet";
 import { AISheetHost } from "./ai-sheet";
 import { DemoBar } from "./demo-bar";
 import { PageContent } from "./page-content";
@@ -72,6 +73,7 @@ function Shell({ page }: { page: PageDef | undefined }) {
           </button>
           <RecordSheetHost />
           <ConfigureSheetHost />
+          <WorkspaceSheetHost />
           <AISheetHost />
         </SidebarProvider>
   );
