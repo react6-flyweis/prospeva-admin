@@ -14,6 +14,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { ConfigureSheetHost } from "@/components/screens/feature-configure/configure-sheet";
 import { WorkspaceSheetHost } from "@/components/screens/workspace/workspace-sheet";
 import { AISheetHost } from "./ai-sheet";
+import { DEMO_ENABLED } from "@/lib/features";
 import { DemoBar } from "./demo-bar";
 import { PageContent } from "./page-content";
 import { PageHead } from "./page-head";
@@ -61,7 +62,7 @@ function Shell({ page }: { page: PageDef | undefined }) {
           {/* min-w-0: a flex item may not grow past the viewport, so wide tables scroll inside .table-scroll instead of the page. */}
           <SidebarInset className="main min-w-0" id="workspace">
             <Topbar query={query} onQueryChange={setQuery} />
-            <DemoBar />
+            {DEMO_ENABLED && <DemoBar />}
             <PageHead page={page} previous={previous} onRefresh={() => client.invalidateQueries()} onAI={() => openAI()} />
             <div className="content">
               <PageContent page={page} />
