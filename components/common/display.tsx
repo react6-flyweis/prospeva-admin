@@ -127,7 +127,7 @@ export function CollapsiblePanel({
       <Card className={cn("panel group/panel gap-0 py-0", className)}>
         <CollapsibleTrigger className="panel-head w-full cursor-pointer text-left">
           <h2>{title}</h2>
-          <ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-data-[state=closed]/panel:-rotate-90" />
+          <ChevronDown size={16} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-data-[state=closed]/panel:rotate-180" />
         </CollapsibleTrigger>
         <CollapsibleContent>{children}</CollapsibleContent>
       </Card>

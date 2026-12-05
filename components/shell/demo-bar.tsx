@@ -39,7 +39,7 @@ export function DemoBar() {
           <label className="flex items-center gap-2 text-[13px] whitespace-nowrap">
             Acting as
             <Select value={bar.actingRole} onValueChange={(role) => action.mutate({ kind: "role", role })} disabled={busy}>
-              <SelectTrigger size="sm" className="min-w-32 bg-white" aria-label="Demo acting role">
+              <SelectTrigger size="sm" className="min-w-32" aria-label="Demo acting role">
                 <SelectValue placeholder="Choose a role" />
               </SelectTrigger>
               <SelectContent>

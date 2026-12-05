@@ -37,7 +37,7 @@ export function ViewAsUserLookup() {
             <FieldLabel htmlFor="view-as-user-search" className="sr-only">
               Name, phone or email
             </FieldLabel>
-            <InputGroup className="h-9 bg-white">
+            <InputGroup className="h-9">
               <InputGroupAddon>
                 <Search aria-hidden="true" />
               </InputGroupAddon>

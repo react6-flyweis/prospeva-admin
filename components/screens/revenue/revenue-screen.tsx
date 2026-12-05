@@ -73,7 +73,7 @@ export function RevenueScreen() {
         <label className="flex items-center gap-2 font-semibold">
           Currency
           <Select value={currency} onValueChange={setCurrency}>
-            <SelectTrigger className="w-28 bg-white" aria-label="Currency">
+            <SelectTrigger className="w-28" aria-label="Currency">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
