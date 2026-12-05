@@ -16,3 +16,4 @@ export * from "./prospeva-ai";
 export * from "./overview";
 export * from "./pricing";
 export * from "./notifications";
+export * from "./workspace";

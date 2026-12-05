@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { lenientArray, optText, scalar } from "./shared";
+import { connectedControlSchema } from "./workspace";
 
 // Response schemas for the Admin Control API (/api/v1/adminControl).
 // Built from live Render responses (Dec 2026); the backend's Postman collection for this API was not shared.
@@ -209,6 +210,8 @@ export const recordDetailSchema = z.object({
   timeline: z
     .array(z.object({ at: z.string().optional(), by: z.string().optional(), action: z.string().default(""), note: z.string().optional() }))
     .default([]),
+  /** Buttons that open the screen's workspace for this record (timeline, evidence, controlled action). */
+  connectedControls: lenientArray(connectedControlSchema),
 });
 export type RecordDetail = Omit<z.output<typeof recordDetailSchema>, "record"> & { record: ControlRecord };
 

@@ -16,6 +16,7 @@ import { aiEndpoints } from "./prospeva-ai";
 import { overviewEndpoints } from "./overview";
 import { pricingEndpoints } from "./pricing";
 import { staffEndpoints } from "./notifications";
+import { workspaceEndpoints } from "./workspace";
 
 export * from "./auth";
 export * from "./core";
@@ -33,6 +34,7 @@ export * from "./prospeva-ai";
 export * from "./overview";
 export * from "./pricing";
 export * from "./notifications";
+export * from "./workspace";
 
 /** Plain API functions (no React), one file per area. Use the hooks in ../queries from components. */
-export const endpoints = { ...coreEndpoints, ...authEndpoints, ...featureControlsEndpoints, ...restrictionEndpoints, ...revenueEndpoints, ...approvalEndpoints, ...auditEndpoints, ...rolesEndpoints, ...reportsEndpoints, ...settingsEndpoints, ...employersEndpoints, ...viewAsUserEndpoints, ...aiEndpoints, ...overviewEndpoints, ...pricingEndpoints, ...staffEndpoints };
+export const endpoints = { ...coreEndpoints, ...authEndpoints, ...featureControlsEndpoints, ...restrictionEndpoints, ...revenueEndpoints, ...approvalEndpoints, ...auditEndpoints, ...rolesEndpoints, ...reportsEndpoints, ...settingsEndpoints, ...employersEndpoints, ...viewAsUserEndpoints, ...aiEndpoints, ...overviewEndpoints, ...pricingEndpoints, ...staffEndpoints, ...workspaceEndpoints };
