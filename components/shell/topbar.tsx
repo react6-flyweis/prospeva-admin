@@ -16,6 +16,7 @@ import { initials } from "@/components/common/display";
 import { useMe, useSignOut } from "@/lib/api/queries";
 import { useAuth } from "@/lib/stores/auth";
 import { ProfileDialog } from "./profile-dialog";
+import { ConnectionChip } from "./connection-chip";
 import { NotificationsBell } from "./notifications-bell";
 import { TopSearch } from "./top-search";
 
@@ -33,6 +34,7 @@ export function Topbar({ query, onQueryChange }: { query: string; onQueryChange:
         <Menu />
       </Button>
       <TopSearch query={query} onQueryChange={onQueryChange} />
+      <ConnectionChip />
       <NotificationsBell />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
