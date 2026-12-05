@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api/client";
-import type { FcRequestBody } from "@/lib/api/endpoints";
+import { endpoints, type FcRequestBody } from "@/lib/api/endpoints";
 import { useFcDiscardRequest, useFcSaveRequest } from "@/lib/api/queries";
 import type { FcRequest, FcWorkspace } from "@/lib/api/schemas";
 import {
@@ -20,6 +20,7 @@ import {
   checklistDefs,
   fieldDefs,
   reviewDateBounds,
+  saveAttachment,
   type FcFieldDef,
 } from "@/lib/feature-configure";
 import { fcRequestFormSchema, type FcRequestValues } from "@/lib/forms";
@@ -147,7 +148,7 @@ export function RequestForm({ serviceRef, workspace, request, readOnly, onSaved,
         <AttachmentField
           rules={rules}
           saved={request?.attachment}
-          requestRef={request?.reference}
+          onDownload={request ? async () => saveAttachment(await endpoints.fcAttachment(request.reference)) : undefined}
           picked={picked}
           removed={removed}
           onPick={(a) => form.setValue("attachment", a, { shouldDirty: true })}

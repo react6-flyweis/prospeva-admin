@@ -5,14 +5,14 @@ import { Download, Paperclip, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { endpoints } from "@/lib/api/endpoints";
-import { formatBytes, readAttachment, saveAttachment, type FcAttachment } from "@/lib/feature-configure";
+import { formatBytes, readAttachment, type FcAttachment } from "@/lib/feature-configure";
 
 type Props = {
   rules: { allowed: string[]; maxBytes: number; accept: string; help?: string };
   /** The file saved on the request, if any. */
   saved?: { name: string; mime: string; size?: number } | null;
-  requestRef?: string;
+  /** Downloads the saved file; no download button without it. */
+  onDownload?: () => Promise<void>;
   picked: FcAttachment | null;
   removed: boolean;
   onPick: (a: FcAttachment | null) => void;
@@ -20,8 +20,8 @@ type Props = {
   disabled?: boolean;
 };
 
-/** Optional supporting file: picked here, sent as raw base64 with the request. */
-export function AttachmentField({ rules, saved, requestRef, picked, removed, onPick, onRemoveSaved, disabled }: Props) {
+/** Optional supporting file: picked here, sent as raw base64 with the request (Feature Controls and workspace sheets). */
+export function AttachmentField({ rules, saved, onDownload, picked, removed, onPick, onRemoveSaved, disabled }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -38,10 +38,10 @@ export function AttachmentField({ rules, saved, requestRef, picked, removed, onP
   }
 
   async function download() {
-    if (!requestRef) return;
+    if (!onDownload) return;
     setDownloading(true);
     try {
-      saveAttachment(await endpoints.fcAttachment(requestRef));
+      await onDownload();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -62,7 +62,7 @@ export function AttachmentField({ rules, saved, requestRef, picked, removed, onP
             {saved.name}
             {saved.size ? ` (${formatBytes(saved.size)})` : ""}
           </span>
-          {requestRef && (
+          {onDownload && (
             <Button type="button" variant="ghost" size="sm" onClick={download} disabled={downloading} aria-label={`Download ${saved.name}`}>
               <Download />
             </Button>
