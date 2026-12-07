@@ -21,7 +21,7 @@ export const reportJobSchema = z.object({
   requestedBy: text,
   createdAt: optText,
   /** Runs only: the generated file. */
-  content: z.string().optional(),
+  content: optText,
 });
 export type ReportJob = z.infer<typeof reportJobSchema>;
 export const reportJobsSchema = listPageSchema(reportJobSchema);
