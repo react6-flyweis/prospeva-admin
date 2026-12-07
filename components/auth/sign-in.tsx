@@ -54,7 +54,7 @@ export function SignIn() {
   const toPassword = () => setStep({ kind: "password" });
 
   return (
-    <AuthCard title={step.kind === "reset" ? "Reset password" : "Admin Control"} description={DESCRIPTIONS[step.kind]}>
+    <AuthCard title={step.kind === "reset" ? "Reset password" : "Welcome to Admin Control"} description={DESCRIPTIONS[step.kind]}>
       {step.kind === "mfa" && <MfaStep challengeToken={step.token} onDone={done} onBack={toPassword} />}
       {step.kind === "enroll" && <EnrollStep enrollmentToken={step.token} onDone={done} onSignInAgain={toPassword} />}
       {step.kind === "reset" && <ResetPassword onBack={toPassword} />}
