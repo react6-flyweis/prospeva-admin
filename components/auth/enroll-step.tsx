@@ -1,7 +1,8 @@
 "use client";
 
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CodeInput } from "@/components/auth/code-input";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -87,7 +88,11 @@ export function EnrollStep({ enrollmentToken, onDone, onSignInAgain }: { enrollm
           <FieldLabel htmlFor="enroll-code" className="font-normal">
             First code from the app
           </FieldLabel>
-          <Input id="enroll-code" inputMode="numeric" autoComplete="one-time-code" aria-invalid={!!errors.code} {...form.register("code")} />
+          <Controller
+            control={form.control}
+            name="code"
+            render={({ field }) => <CodeInput id="enroll-code" invalid={!!errors.code} value={field.value} onChange={field.onChange} onBlur={field.onBlur} />}
+          />
           <FieldError className="form-error" errors={[errors.code]} />
         </Field>
         {confirm.error && (

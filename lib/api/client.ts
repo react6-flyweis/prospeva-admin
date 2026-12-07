@@ -105,7 +105,8 @@ export async function request<T extends z.ZodTypeAny>(
 
   const parsed = schema.safeParse(json.data);
   if (!parsed.success) {
-    console.error(`[api] ${method} ${path}: unexpected response shape`, parsed.error.issues, json.data);
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+    console.error(`[api] ${method} ${path}: unexpected response shape: ${issues}`, json.data);
     throw new ApiError("The server returned data in an unexpected format.", -1);
   }
   return { status: res.status, message, data: parsed.data, raw: json };

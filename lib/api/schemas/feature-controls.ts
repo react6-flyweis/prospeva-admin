@@ -23,15 +23,15 @@ const textList = z
 const fcOptionSchema = z.union([
   z.string().transform((s) => ({ value: s, label: s })),
   z
-    .object({ value: z.string().optional(), key: z.string().optional(), label: z.string().optional() })
+    .object({ value: optText, key: optText, label: optText })
     .transform((o) => ({ value: o.value ?? o.key ?? o.label ?? "", label: o.label ?? o.value ?? o.key ?? "" })),
 ]);
 
 /** One form field of the sheet: type, required flag, limits and options. */
 export const fcFieldSchema = z
   .object({
-    key: z.string().optional(),
-    name: z.string().optional(),
+    key: optText,
+    name: optText,
     label: optText,
     type: optText,
     required: z.boolean().optional(),
@@ -140,9 +140,9 @@ export type FcWorkspace = z.output<typeof fcWorkspaceSchema>;
 /** One hit from GET /feature-controls/lookup (a service, a request or a staged change). */
 const fcLookupHitSchema = z
   .object({
-    reference: z.string().optional(),
-    ref: z.string().optional(),
-    serviceRef: z.string().optional(),
+    reference: optText,
+    ref: optText,
+    serviceRef: optText,
     title: optText,
     name: optText,
     type: optText,
