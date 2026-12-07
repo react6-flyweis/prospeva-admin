@@ -1,10 +1,10 @@
 "use client";
 
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { CodeInput } from "@/components/auth/code-input";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useVerifyMfa } from "@/lib/api/queries";
 import { mfaSchema, type MfaValues } from "@/lib/forms";
@@ -29,7 +29,13 @@ export function MfaStep({ challengeToken, onDone, onBack }: { challengeToken: st
           <FieldLabel htmlFor="login-code" className="font-normal">
             Authenticator code
           </FieldLabel>
-          <Input id="login-code" inputMode="numeric" autoComplete="one-time-code" autoFocus aria-invalid={!!errors.code} {...form.register("code")} />
+          <Controller
+            control={form.control}
+            name="code"
+            render={({ field }) => (
+              <CodeInput id="login-code" autoFocus invalid={!!errors.code} value={field.value} onChange={field.onChange} onBlur={field.onBlur} onComplete={() => onSubmit()} />
+            )}
+          />
           <FieldError className="form-error" errors={[errors.code]} />
         </Field>
         {verify.error && (
