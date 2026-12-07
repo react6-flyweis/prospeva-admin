@@ -12,13 +12,13 @@ import { connectedControlSchema } from "./workspace";
 export const staffSchema = z.object({
   id: z.string(),
   fullName: z.string(),
-  initials: z.string().optional(),
-  username: z.string().optional(),
+  initials: optText,
+  username: optText,
   email: z.string().default(""),
-  team: z.string().optional(),
-  roleName: z.string().optional(),
-  displayRole: z.string().optional(),
-  scope: z.string().optional(),
+  team: optText,
+  roleName: optText,
+  displayRole: optText,
+  scope: optText,
   permissions: z.array(z.string()).default([]),
   isDemo: z.boolean().default(false),
 });
@@ -29,20 +29,20 @@ export type Staff = z.infer<typeof staffSchema>;
  * account has no authenticator yet (set one up first).
  */
 export const signinChallengeSchema = z
-  .object({ challengeToken: z.string().optional(), enrollmentToken: z.string().optional(), mfaRequired: z.boolean().optional() })
+  .object({ challengeToken: optText, enrollmentToken: optText, mfaRequired: z.boolean().optional() })
   .refine((v) => v.challengeToken || v.enrollmentToken, "The sign-in response had no challenge or enrollment token.");
 export type SigninChallenge = z.infer<typeof signinChallengeSchema>;
 
 /** Step 2 of sign-in (and `/demo/start`): the access token and the staff member. */
 export const sessionTokenSchema = z.object({
   accessToken: z.string().min(1),
-  expiresAt: z.string().optional(),
+  expiresAt: optText,
   staff: staffSchema,
 });
 
 export const meSchema = z.object({
   staff: staffSchema,
-  session: z.object({ demo: z.boolean().default(false), expiresAt: z.string().optional() }).partial().default({}),
+  session: z.object({ demo: z.boolean().default(false), expiresAt: optText }).partial().default({}),
   permissions: z.array(z.string()).default([]),
 });
 export type Me = z.infer<typeof meSchema>;
@@ -63,14 +63,14 @@ export const shellSchema = z.object({
   notifications: z.object({ unread: z.number().default(0) }).default({}),
   nav: z.array(z.object({ section: z.string(), items: z.array(navItemSchema).default([]) })).default([]),
   footer: z.object({ environment: z.string().default("") }).partial().default({}),
-  banner: z.string().optional(),
+  banner: optText,
   /** Only in demo sessions: the notice, the acting role (maker-checker uses a separate identity per role) and exit. */
   demoBar: z
     .object({
       label: z.string().default("Demo"),
       notice: z.string().default(""),
       actingRoles: z.array(z.string()).default([]),
-      actingRole: z.string().optional(),
+      actingRole: optText,
       exit: z.object({ label: z.string().default("Exit demo") }).partial().nullish(),
     })
     .nullish(),
@@ -82,7 +82,7 @@ export type Shell = z.infer<typeof shellSchema>;
 export const metricSchema = z.object({
   label: z.string(),
   value: z.coerce.string(),
-  sublabel: z.string().optional(),
+  sublabel: optText,
 });
 export type Metric = z.infer<typeof metricSchema>;
 
@@ -90,7 +90,7 @@ export const actionFieldSchema = z.object({
   key: z.string(),
   label: z.string(),
   required: z.boolean().default(false),
-  type: z.string().optional(),
+  type: optText,
   options: z.array(z.string()).optional(),
 });
 export type ActionField = z.infer<typeof actionFieldSchema>;
@@ -105,8 +105,8 @@ export const screenActionSchema = z.object({
   label: z.string(),
   primary: z.boolean().default(false),
   kind: z.string().nullable().default(null),
-  target: z.string().optional(),
-  route: z.string().optional(),
+  target: optText,
+  route: optText,
   fields: z.array(actionFieldSchema).default([]),
   requiresApproval: z.boolean().default(false),
 });
@@ -127,8 +127,8 @@ export type TableColumn = z.infer<typeof tableColumnSchema>;
 export const tableConfigSchema = z.object({
   columns: z.array(tableColumnSchema).default([]),
   statuses: z.array(z.string()).default([]),
-  tableTitle: z.string().optional(),
-  exportName: z.string().optional(),
+  tableTitle: optText,
+  exportName: optText,
 });
 export type TableConfig = z.infer<typeof tableConfigSchema>;
 
@@ -140,7 +140,7 @@ export const screenSchema = z.object({
   subtitle: z.string().default(""),
   section: z.string().default(""),
   badge: z.number().nullable().default(null),
-  notice: z.string().optional(),
+  notice: optText,
   metrics: lenientArray(metricSchema),
   actions: z.array(screenActionSchema).default([]),
   toggles: z.array(screenToggleSchema).default([]),
@@ -175,7 +175,7 @@ export type RowAction = z.infer<typeof rowActionSchema>;
 export const controlRecordSchema = z
   .object({
   /** Missing on some detail responses; the reference stands in. */
-  id: z.string().optional(),
+  id: optText,
   reference: z.string(),
   title: optText.transform((v) => v ?? ""),
   status: optText,
@@ -184,7 +184,7 @@ export const controlRecordSchema = z
   cells: z.record(scalar).default({}),
   enabled: z.boolean().optional(),
   isOpen: z.boolean().default(false),
-  updatedAt: z.string().optional(),
+  updatedAt: optText,
   actions: z.array(rowActionSchema).default([]),
   /** Routing details (Payment Rails, aws-dev only). */
   route: z.record(z.unknown()).optional(),
@@ -208,7 +208,7 @@ export const recordDetailSchema = z.object({
     .default([]),
   detail: z.record(z.unknown()).default({}),
   timeline: z
-    .array(z.object({ at: z.string().optional(), by: z.string().optional(), action: z.string().default(""), note: z.string().optional() }))
+    .array(z.object({ at: optText, by: optText, action: z.string().default(""), note: optText }))
     .default([]),
   /** Buttons that open the screen's workspace for this record (timeline, evidence, controlled action). */
   connectedControls: lenientArray(connectedControlSchema),
@@ -246,7 +246,7 @@ export const searchResultSchema = z.object({
         reference: z.string(),
         title: z.string().default(""),
         subtitle: z.string().default(""),
-        status: z.string().optional(),
+        status: optText,
         screen: z.string(),
       }),
     )
@@ -274,8 +274,8 @@ export type AIScreenData = z.infer<typeof aiScreenSchema>;
 
 export const aiAnswerSchema = z.object({
   answer: z.string(),
-  capability: z.string().optional(),
-  threadId: z.string().optional(),
+  capability: optText,
+  threadId: optText,
 });
 export type AIAnswer = z.infer<typeof aiAnswerSchema>;
 
