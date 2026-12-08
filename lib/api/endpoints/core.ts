@@ -20,6 +20,7 @@ import {
   type ControlRecord,
   type RecordDetail,
   type RecordPage,
+  type Screen,
   exportFileSchema,
 } from "../schemas";
 
@@ -42,6 +43,9 @@ const LIST_PATHS: Record<string, string> = {
 
 /** Server CSV exports for screens whose rows come from LIST_PATHS; the others have none (the table builds the CSV). */
 const LIST_EXPORTS: Record<string, string> = { approvals: "/approvals/queue/export" };
+
+/** Generic screens with no `/records/export` (Applications reads "export" as a reference and answers 404); the table builds the CSV. */
+const NO_SERVER_EXPORT = new Set(["applications"]);
 
 /** False for screens whose rows have no detail route (see LIST_PATHS). */
 export const hasRecordDetail = (slug: string) => !LIST_PATHS[slug];
@@ -100,12 +104,21 @@ export const coreEndpoints = {
 
   // ---------------------------------------------------------- screens
   overview: () => data(request("GET", "/overview", { schema: overviewSchema })),
-  screen: (slug: string) => data(request("GET", `/${slug}`, { schema: screenSchema })),
+  async screen(slug: string): Promise<Screen> {
+    const s = await data(request("GET", `/${slug}`, { schema: screenSchema }));
+    return {
+      ...s,
+      slug: s.slug || slug,
+      // Applications sends counts per status and a rule instead of metrics and panels.
+      metrics: s.metrics.length ? s.metrics : Object.entries(s.counts ?? {}).map(([label, n]) => ({ label, value: String(n) })),
+      panels: s.rule && !s.panels.rule ? { ...s.panels, rule: { title: "Approval rule", text: s.rule } } : s.panels,
+    };
+  },
   aiScreen: () => data(request("GET", "/prospeva-ai", { schema: aiScreenSchema })),
   aiAsk: (body: AIAsk) => data(request("POST", "/prospeva-ai/ask", { schema: aiAnswerSchema, body })),
 
   /** True when the screen's rows can be exported by the server (all rows matching the filters, or picked refs). */
-  hasServerExport: (slug: string) => !LIST_PATHS[slug] || !!LIST_EXPORTS[slug],
+  hasServerExport: (slug: string) => !NO_SERVER_EXPORT.has(slug) && (!LIST_PATHS[slug] || !!LIST_EXPORTS[slug]),
   /** GET /<slug>/records/export: every row matching the search, status and group. */
   exportRecords: (slug: string, query: Omit<RecordQuery, "page" | "limit"> = {}) =>
     data(request("GET", LIST_EXPORTS[slug] ?? `/${slug}/records/export`, { schema: exportFileSchema, query })),
