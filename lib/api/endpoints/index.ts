@@ -19,6 +19,7 @@ import { staffEndpoints } from "./notifications";
 import { workspaceEndpoints } from "./workspace";
 import { operationsEndpoints } from "./operations";
 import { publicEndpoints } from "./public";
+import { applicationsEndpoints } from "./applications";
 
 export * from "./auth";
 export * from "./core";
@@ -39,6 +40,7 @@ export * from "./notifications";
 export * from "./workspace";
 export * from "./operations";
 export * from "./public";
+export * from "./applications";
 
 /** Plain API functions (no React), one file per area. Use the hooks in ../queries from components. */
-export const endpoints = { ...coreEndpoints, ...authEndpoints, ...featureControlsEndpoints, ...restrictionEndpoints, ...revenueEndpoints, ...approvalEndpoints, ...auditEndpoints, ...rolesEndpoints, ...reportsEndpoints, ...settingsEndpoints, ...employersEndpoints, ...viewAsUserEndpoints, ...aiEndpoints, ...overviewEndpoints, ...pricingEndpoints, ...staffEndpoints, ...workspaceEndpoints, ...operationsEndpoints, ...publicEndpoints };
+export const endpoints = { ...coreEndpoints, ...authEndpoints, ...featureControlsEndpoints, ...restrictionEndpoints, ...revenueEndpoints, ...approvalEndpoints, ...auditEndpoints, ...rolesEndpoints, ...reportsEndpoints, ...settingsEndpoints, ...employersEndpoints, ...viewAsUserEndpoints, ...aiEndpoints, ...overviewEndpoints, ...pricingEndpoints, ...staffEndpoints, ...workspaceEndpoints, ...operationsEndpoints, ...publicEndpoints, ...applicationsEndpoints };
