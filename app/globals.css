@@ -22,7 +22,10 @@
 .form-field{display:grid;gap:6px;margin:14px 0;font-size:14px;color:#445971}
 .form-error{color:#c52b3b;font-size:13px;margin:8px 0}
 .login-page{min-height:100vh;display:grid;place-items:center;background:linear-gradient(180deg,#064fbf,#052e6b);padding:20px}
-.login-split{min-height:100vh;display:grid;grid-template-columns:1fr 1fr;background:#f5f8fd}
+/* The page itself never scrolls; each half scrolls on its own, and the form side always reserves its scrollbar's room, so both halves keep the same width on every auth page. */
+.login-split{height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#f5f8fd}
+.login-hero,.login-panel{overflow-y:auto}
+.login-panel{scrollbar-gutter:stable}
 .login-hero{display:flex;flex-direction:column;justify-content:space-between;gap:40px;padding:36px 80px 32px;color:#fff;background:radial-gradient(ellipse at 15% 0%,#ffffff14,transparent 45%),linear-gradient(135deg,#0a2a5e 0%,#0d3577 45%,#1c56c4 100%)}
 .login-hero-brand{font-size:32px;font-weight:800;letter-spacing:-.5px;line-height:1.1}.login-hero-sub{margin-top:14px;font-size:12px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:#a9c8ff}
 .login-eyebrow{margin:0 0 18px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
@@ -34,7 +37,7 @@
 .login-panel .login-eyebrow{margin-bottom:24px;color:#1d2d44}
 .login-panel h1{margin:0 0 10px;font-size:30px;font-weight:400;color:#10213d}.login-desc{margin:0 0 10px;color:#3d4c63;font-size:15px;line-height:1.6}
 .login-panel .form-field input{height:44px;background:#fff}.login-panel button[type=submit]{height:50px;font-size:15px;font-weight:600}
-@media(max-width:900px){.login-split{grid-template-columns:1fr}.login-hero{padding:28px 24px;gap:20px}.login-hero>div:nth-child(2),.login-hero-foot{display:none}.login-panel{padding:32px 20px}}
+@media(max-width:900px){.login-split{height:auto;min-height:100vh;grid-template-columns:minmax(0,1fr)}.login-hero,.login-panel{overflow-y:visible}.login-hero{padding:28px 24px;gap:20px}.login-hero>div:nth-child(2),.login-hero-foot{display:none}.login-panel{padding:32px 20px}}
 
 /* ---- shadcn integration ---- */
 /* Tailwind 4 no longer gives buttons a pointer cursor; shadcn recommends restoring it in the base layer. */

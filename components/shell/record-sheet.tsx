@@ -35,10 +35,10 @@ export function RecordSheetHost() {
 
 /** A record's summary and details, then its connected controls; timeline, blocks and actions open in sheets over it. */
 function RecordSheet({ open, record, initialAction, onClose }: { open: boolean; record: ControlRecord | null; initialAction?: string; onClose: () => void }) {
-  const detail = useRecord(record?.module, record?.reference, !!record?.hasDetail);
-  const r = detail.data?.record ?? record;
-  // Lists with their own detail route (approvals, audit events…) render their own body.
+  // Lists with their own detail route (approvals, audit events, applications…) render their own body and load it themselves.
   const Custom = record ? RECORD_DETAILS[record.module] : undefined;
+  const detail = useRecord(record?.module, record?.reference, !!record?.hasDetail && !Custom);
+  const r = detail.data?.record ?? record;
   const loading = detail.isPending && detail.fetchStatus === "fetching";
 
   return (

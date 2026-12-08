@@ -107,6 +107,19 @@ export function useDemoAction() {
   });
 }
 
+/** Top bar refresh: stamps the refresh on the server (`POST /refresh`), then refetches every screen. */
+export function useRefreshData() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: endpoints.refresh,
+    onSuccess: (r) => {
+      toast.success(r.data.label || r.message || "Refreshed.");
+      return client.invalidateQueries();
+    },
+    onError: errorToast,
+  });
+}
+
 /** Leaves the demo: ends it on the server, then signs out here. */
 export function useDemoExit() {
   const signOut = useAuth((s) => s.signOut);
