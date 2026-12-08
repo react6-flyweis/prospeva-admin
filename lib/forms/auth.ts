@@ -39,3 +39,57 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
+// ---------------------------------------------------------------- signed-out: access requests and self-registration
+
+const requiredText = (message: string, max = 200) => z.string().trim().min(1, message).max(max);
+const email = z.string().trim().email("Enter a valid email address.");
+
+/** New access request (POST /accessRequests). */
+export const accessRequestFormSchema = z.object({
+  team: requiredText("Pick your team."),
+  fullName: requiredText("Enter your full name."),
+  email,
+  requestedScope: requiredText("Say which screens and access you need."),
+  reason: z.string().trim().min(10, "Say why you need access (at least 10 characters).").max(1000),
+});
+export type AccessRequestFormValues = z.infer<typeof accessRequestFormSchema>;
+
+/** Resume a saved request: its reference and the resume code shown when it was saved. */
+export const resumeAccessSchema = z.object({
+  reference: requiredText("Enter the request reference."),
+  resumeCode: requiredText("Enter the resume code."),
+});
+export type ResumeAccessValues = z.infer<typeof resumeAccessSchema>;
+
+/** Changes to a saved request (PUT /accessRequests/:ref); blanks are left as they are. */
+export const accessRequestEditSchema = z.object({
+  team: z.string().trim(),
+  fullName: z.string().trim().max(200),
+  requestedScope: z.string().trim().max(200),
+  reason: z.string().trim().max(1000),
+});
+export type AccessRequestEditValues = z.infer<typeof accessRequestEditSchema>;
+
+/** Staff invitation reference, accepted before the account is created. */
+export const invitationSchema = z.object({ invitationRef: requiredText("Enter the reference from your invitation email.", 60) });
+export type InvitationValues = z.infer<typeof invitationSchema>;
+
+/** POST /auth/register. The username rule matches the server's ("3–30 letters, numbers, dots or underscores"). */
+export const registerFormSchema = z
+  .object({
+    fullName: requiredText("Enter your full name."),
+    email,
+    username: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9._]{3,30}$/, "Use 3–30 letters, numbers, dots or underscores."),
+    team: requiredText("Pick your team."),
+    newPassword,
+    confirmPassword: z.string(),
+  })
+  .superRefine(confirmMatches);
+export type RegisterFormValues = z.infer<typeof registerFormSchema>;
+
+/** POST /auth/verifyEmail: the code sent to the new account's email. */
+export const verifyEmailSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email.") });
+export type VerifyEmailValues = z.infer<typeof verifyEmailSchema>;
