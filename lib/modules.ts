@@ -2,6 +2,7 @@ import {
   Activity,
   AlertTriangle,
   BadgeCheck,
+  BriefcaseBusiness,
   Banknote,
   Bot,
   Building2,
@@ -15,6 +16,7 @@ import {
   Inbox,
   Landmark,
   LayoutDashboard,
+  Link2,
   Network,
   ReceiptText,
   RefreshCw,
@@ -33,7 +35,14 @@ import {
  * A screen in the admin app. `key` is its Admin Control API slug (`/adminControl/<key>`), which is also
  * its URL path (except Overview, served at "/").
  */
-export type PageDef = { slug: string; name: string; key: string; icon: LucideIcon };
+export type PageDef = {
+  slug: string;
+  name: string;
+  key: string;
+  icon: LucideIcon;
+  /** Linked pages: signed in, but full-width outside the dashboard (no sidebar). */
+  standalone?: boolean;
+};
 
 const slugify = (name: string) =>
   name
@@ -101,6 +110,13 @@ export const NAV: { group: string; items: PageDef[] }[] = [
       p("Audit Log", FileCheck2),
       p("Roles & Access", Users),
       p("Settings", Settings),
+    ],
+  },
+  {
+    group: "Linked",
+    items: [
+      { ...p("Employer & business approvals", BriefcaseBusiness, "applications"), standalone: true },
+      { ...p("Portal connections", Link2, "connections"), standalone: true },
     ],
   },
 ];
