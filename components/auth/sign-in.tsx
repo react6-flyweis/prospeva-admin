@@ -1,16 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { useStartDemo } from "@/lib/api/queries";
-import { DEMO_ENABLED } from "@/lib/features";
+import { DEMO_ENABLED, SIGNUP_ENABLED } from "@/lib/features";
 import { EnrollStep } from "./enroll-step";
 import { MfaStep } from "./mfa-step";
 import { PasswordStep } from "./password-step";
-import { ResetPassword } from "./reset-password";
+import { SampleWorkspace } from "./sample-workspace";
 
 /** Only same-site relative paths are allowed as a post-login redirect. */
 function nextPath() {
@@ -18,35 +17,39 @@ function nextPath() {
   return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/";
 }
 
-type Step = { kind: "password" } | { kind: "mfa"; token: string } | { kind: "enroll"; token: string } | { kind: "reset" };
+/** The tokens stay in memory: they are short-lived and don't belong in the URL. */
+type Step = { kind: "password" } | { kind: "mfa"; token: string } | { kind: "enroll"; token: string };
 
 const DESCRIPTIONS: Record<Step["kind"], string> = {
   password: "Sign in with your Prospeva staff account.",
   mfa: "Enter the 6-digit code from your authenticator app.",
   enroll: "Set up an authenticator app to finish signing in.",
-  reset: "Reset your password with a code sent to your account.",
 };
 
-/** Opens the sample workspace (`POST /demo/start`). Only shown when `DEMO_ENABLED`. */
-function SampleWorkspace({ onDone }: { onDone: () => void }) {
-  const demo = useStartDemo();
+/** Ways in for someone without a staff account, each its own page: an access request, a saved one, or (when enabled) an invitation. */
+function NewStaffLinks() {
+  const links = [
+    { href: "/signup", label: "Create account with staff invitation" },
+    ...(SIGNUP_ENABLED ? [{ href: "/register", label: "Create account without an invitation" }] : []),
+    { href: "/request-access", label: "Request admin access" },
+    { href: "/request-access/resume", label: "Resume or view a saved access request" },
+  ];
   return (
-    <div className="mt-4 border-t pt-4 text-center">
-      <Button variant="outline" className="w-full" disabled={demo.isPending} onClick={() => demo.mutate(undefined, { onSuccess: onDone })}>
-        {demo.isPending && <Spinner />}
-        {demo.isPending ? "Opening…" : "Open the sample workspace"}
-      </Button>
-      <p className="mt-2 mb-0 text-xs text-muted-foreground">Sample data only. Not available on every environment.</p>
-      {demo.error && (
-        <p className="form-error" role="alert">
-          {demo.error.message}
-        </p>
-      )}
-    </div>
+    <nav className="mt-4 grid gap-1 border-t pt-4" aria-label="New staff">
+      <p className="m-0 text-center text-xs text-muted-foreground">New to Admin Control?</p>
+      {links.map((l) => (
+        <Button key={l.href} variant="link" className="w-full" asChild>
+          <Link href={l.href}>{l.label}</Link>
+        </Button>
+      ))}
+    </nav>
   );
 }
 
-/** Sign-in: password, then the authenticator code (or authenticator setup); password reset; the sample workspace when enabled. */
+/**
+ * /login: password, then the authenticator code (or authenticator setup); the floating sample workspace (sample-workspace.tsx) when DEMO_ENABLED.
+ * Password reset, access requests and self-registration have their own routes (see auth-pages.tsx).
+ */
 export function SignIn() {
   const router = useRouter();
   const [step, setStep] = useState<Step>({ kind: "password" });
@@ -54,19 +57,19 @@ export function SignIn() {
   const toPassword = () => setStep({ kind: "password" });
 
   return (
-    <AuthCard title={step.kind === "reset" ? "Reset password" : "Welcome to Admin Control"} description={DESCRIPTIONS[step.kind]}>
+    <AuthCard title="Welcome to Admin Control" description={DESCRIPTIONS[step.kind]} back={step.kind === "password" ? undefined : { label: "Back", onClick: toPassword }}>
       {step.kind === "mfa" && <MfaStep challengeToken={step.token} onDone={done} onBack={toPassword} />}
       {step.kind === "enroll" && <EnrollStep enrollmentToken={step.token} onDone={done} onSignInAgain={toPassword} />}
-      {step.kind === "reset" && <ResetPassword onBack={toPassword} />}
       {step.kind === "password" && (
         <>
           <PasswordStep
             onResult={(r) => setStep(r.challengeToken ? { kind: "mfa", token: r.challengeToken } : { kind: "enroll", token: r.enrollmentToken! })}
-            onForgot={() => setStep({ kind: "reset" })}
+            onForgot={() => router.push("/forgot-password")}
           />
-          {DEMO_ENABLED && <SampleWorkspace onDone={done} />}
+          <NewStaffLinks />
         </>
       )}
+      {DEMO_ENABLED && step.kind === "password" && <SampleWorkspace onDone={done} />}
     </AuthCard>
   );
 }
