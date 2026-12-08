@@ -13,15 +13,7 @@ import { useSearch } from "@/lib/api/queries";
 import { PAGES, humanize, pageByKey } from "@/lib/modules";
 import { useGo } from "@/lib/navigation";
 import { useUI } from "@/lib/stores/ui";
-
-function useDebounced<T>(value: T, ms: number) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
+import { useDebounced } from "@/lib/use-debounced";
 
 /**
  * Global search: a cmdk combobox in the top bar. Results (sections, records, people) open in a
