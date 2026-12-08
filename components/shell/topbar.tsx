@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/stores/auth";
 import { ProfileDialog } from "./profile-dialog";
 import { ConnectionChip } from "./connection-chip";
 import { NotificationsBell } from "./notifications-bell";
+import { RefreshButton } from "./refresh-button";
 import { TopSearch } from "./top-search";
 
 export function Topbar({ query, onQueryChange }: { query: string; onQueryChange: (q: string) => void }) {
@@ -35,6 +36,7 @@ export function Topbar({ query, onQueryChange }: { query: string; onQueryChange:
       </Button>
       <TopSearch query={query} onQueryChange={onQueryChange} />
       <ConnectionChip />
+      <RefreshButton />
       <NotificationsBell />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
