@@ -16,6 +16,7 @@ import { WorkspaceSheetHost } from "@/components/screens/workspace/workspace-she
 import { AISheetHost } from "./ai-sheet";
 import { DEMO_ENABLED } from "@/lib/features";
 import { DemoBar } from "./demo-bar";
+import { LinkedShell } from "./linked-shell";
 import { PageContent } from "./page-content";
 import { PageHead } from "./page-head";
 import { RecordSheetHost } from "./record-sheet";
@@ -34,7 +35,8 @@ export function AdminApp() {
   }, [hydrated, token, pathname, router]);
 
   if (!hydrated || !token) return <div className="login-page" aria-busy="true" />;
-  return <Shell page={pageFromPath(pathname)} />;
+  const page = pageFromPath(pathname);
+  return page?.standalone ? <LinkedShell page={page} /> : <Shell page={page} />;
 }
 
 function Shell({ page }: { page: PageDef | undefined }) {
