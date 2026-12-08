@@ -135,7 +135,8 @@ export type TableConfig = z.infer<typeof tableConfigSchema>;
 /** GET /<slug>: everything a screen needs except its rows. */
 export const screenSchema = z.object({
   key: z.string(),
-  slug: z.string(),
+  /** Missing on some screens (Applications); `endpoints.screen` fills it from the requested slug. */
+  slug: z.string().default(""),
   title: z.string(),
   subtitle: z.string().default(""),
   section: z.string().default(""),
@@ -156,6 +157,9 @@ export const screenSchema = z.object({
   /** Choices some screens send for their own forms (Reports: frequencies, datasets). */
   frequencies: z.array(z.string()).optional(),
   datasets: z.array(z.string()).optional(),
+  /** Applications: rows per status and the approval rule, sent instead of metrics and panels (see `endpoints.screen`). */
+  counts: z.record(z.number()).optional(),
+  rule: optText,
 });
 export type Screen = z.infer<typeof screenSchema>;
 
