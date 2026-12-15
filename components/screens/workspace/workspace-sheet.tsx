@@ -12,12 +12,13 @@ import type { WsCheck, WsRequest } from "@/lib/api/schemas";
 import { useReadOnly } from "@/lib/navigation";
 import { useUI, type WorkspaceTarget } from "@/lib/stores/ui";
 import { useLastValue } from "@/lib/use-sheet";
-import { isWsDraft } from "@/lib/workspace";
+import { isWsDraft, isWsView } from "@/lib/workspace";
 import { CheckResult } from "./check-result";
 import { RecordContext } from "./record-context";
 import { RequestForm } from "./request-form";
 import { RequestList } from "./request-list";
 import { RequestView } from "./request-view";
+import { WorkspaceView } from "./workspace-view";
 
 const DEFAULT_STEPS = ["Complete details", "Review request", "Saved for independent review"];
 
@@ -48,6 +49,8 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
   const [check, setCheck] = useState<WsCheck | null>(null);
   const selected = selectedRef ? (w?.requests.find((r) => r.reference === selectedRef) ?? (known?.reference === selectedRef ? known : null)) : null;
 
+  const view = !!w && isWsView(w);
+  const closeLabel = w?.buttons.find((b) => b.key === "close")?.label || w?.form.close || "Close";
   const steps = w?.steps.length ? w.steps.map((s) => s.label) : DEFAULT_STEPS;
   const step = selected ? (selected.step ?? (isWsDraft(selected) ? 1 : steps.length)) : check?.ready ? 2 : 1;
 
@@ -71,7 +74,10 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
         <div className="sheet-body grid flex-1 content-start gap-4 overflow-y-auto" aria-busy={ws.isFetching}>
           {ws.error && <ErrorState message={ws.error.message} onRetry={() => ws.refetch()} />}
           {ws.isPending && <DetailsSkeleton rows={6} label="Loading workspace…" />}
-          {w && (
+          {w && view && (
+            <WorkspaceView screen={target.screen} workspace={w} record={record ?? ""} onRecord={setRecord} lockRecord={!!target.record} />
+          )}
+          {w && !view && (
             <>
               <Steps steps={steps} current={step} />
               <RequestList
@@ -122,7 +128,7 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
         <SheetFooter className="border-t">
           {w?.form.footer && <p className="m-0 text-[12px] text-[#67758b]">{w.form.footer}</p>}
           <Button type="button" variant="outline" onClick={onClose}>
-            {w?.form.close || "Close"}
+            {closeLabel}
           </Button>
         </SheetFooter>
       </SheetContent>
