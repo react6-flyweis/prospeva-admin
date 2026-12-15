@@ -43,7 +43,7 @@ function BackLink({ back }: { back: AuthBack }) {
 }
 
 /** Split layout used by the signed-out screens (sign in, password reset, access requests): brand panel left, form right. */
-export function AuthCard({ title, description, back, children }: { title: string; description: string; back?: AuthBack; children: React.ReactNode }) {
+export function AuthCard({ title, description, back, children }: { title: string; description?: string; back?: AuthBack; children: React.ReactNode }) {
   const landing = useLanding().data;
   const l = {
     kicker: landing?.kicker ?? FALLBACK.kicker,
@@ -90,7 +90,7 @@ export function AuthCard({ title, description, back, children }: { title: string
           {back && <BackLink back={back} />}
           <p className="login-eyebrow">Prospeva Admin Portal</p>
           <h1>{title}</h1>
-          <p className="login-desc">{description}</p>
+          {description && <p className="login-desc">{description}</p>}
           {children}
           <ApiStatus />
         </div>
