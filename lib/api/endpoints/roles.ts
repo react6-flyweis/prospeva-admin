@@ -4,6 +4,7 @@ import { request } from "../client";
 import {
   accessRequestPageSchema,
   anySchema,
+  channelStatusSchema,
   permissionMatrixSchema,
   roleDetailSchema,
   staffInvitationPageSchema,
@@ -31,6 +32,12 @@ export const rolesEndpoints = {
   inviteStaff: (body: Record<string, unknown>) => post("/roles-access/invitations", body),
   resendInvitation: (ref: string) => post(`/roles-access/invitations/${enc(ref)}/resend`),
   revokeInvitation: (ref: string) => post(`/roles-access/invitations/${enc(ref)}/revoke`),
+
+  /** Admin only. The sender setup and whether email or SMS can go out; a test sends one message `to` an address. */
+  mailStatus: () => data(request("GET", "/roles-access/mail-status", { schema: channelStatusSchema("mail") })),
+  mailTest: (to: string) => post("/roles-access/mail-test", { to }),
+  smsStatus: () => data(request("GET", "/roles-access/sms-status", { schema: channelStatusSchema("sms") })),
+  smsTest: (to: string) => post("/roles-access/sms-test", { to }),
 
   staffSessions: () => data(request("GET", "/roles-access/sessions", { schema: staffSessionsSchema })),
   revokeSession: (sid: string, reason: string) => post(`/roles-access/sessions/${enc(sid)}/revoke`, { reason }),
