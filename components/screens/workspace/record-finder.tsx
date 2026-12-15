@@ -9,6 +9,7 @@ import { SEARCH_DELAY_MS } from "@/components/common/record-picker";
 import { RecordRowsSkeleton } from "@/components/common/skeletons";
 import { useWorkspaceLookup } from "@/lib/api/queries";
 import type { WsRecord, WsWorkspace } from "@/lib/api/schemas";
+import { lookupExtras } from "@/lib/workspace";
 
 type Props = {
   id: string;
@@ -35,7 +36,7 @@ export function RecordFinder({ id, screen, workspace: w, value, onChange, disabl
     const t = setTimeout(() => setSearch(input.trim()), SEARCH_DELAY_MS);
     return () => clearTimeout(t);
   }, [input]);
-  const lookup = useWorkspaceLookup(screen, w.action.key, search, !locked && search.length > 0);
+  const lookup = useWorkspaceLookup(screen, w.action.key, search, !locked && search.length > 0, lookupExtras(screen, search));
   const found: WsRecord[] = search ? (lookup.data ?? []) : w.records;
   // The record the sheet was opened for stays in the list even when it isn't among the first records.
   const all = !search && w.record && !found.some((r) => r.reference === w.record!.reference) ? [w.record, ...found] : found;

@@ -6,6 +6,11 @@ import { FC_CHECKLIST, type FcAttachment } from "./feature-configure";
 // Workspace side sheet: the form comes from GET /<screen>/workspace (form.fields). These helpers turn it
 // into form values and back into a request body.
 
+/** Ledger Explorer's lookup also narrows to one transaction: a typed TX-nnnn is sent as `transaction` too. */
+export function lookupExtras(screen: string, q: string): Record<string, string> {
+  return screen === "ledger-explorer" && /^TX-\d+$/i.test(q) ? { transaction: q.toUpperCase() } : {};
+}
+
 /** Field types drawn as plain inputs. `lookup` (the record), `checklist` and `file` have their own controls. */
 const SPECIAL = ["lookup", "checklist", "file"];
 export const inputFields = (ws: WsWorkspace | undefined) => (ws?.form.fields ?? []).filter((f) => !SPECIAL.includes(f.type));
