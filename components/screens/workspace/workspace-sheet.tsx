@@ -12,12 +12,13 @@ import type { WsCheck, WsRequest } from "@/lib/api/schemas";
 import { useReadOnly } from "@/lib/navigation";
 import { useUI, type WorkspaceTarget } from "@/lib/stores/ui";
 import { useLastValue } from "@/lib/use-sheet";
-import { isWsDraft } from "@/lib/workspace";
+import { isWsDraft, isWsView } from "@/lib/workspace";
 import { CheckResult } from "./check-result";
 import { RecordContext } from "./record-context";
 import { RequestForm } from "./request-form";
 import { RequestList } from "./request-list";
 import { RequestView } from "./request-view";
+import { WorkspaceView } from "./workspace-view";
 
 const DEFAULT_STEPS = ["Complete details", "Review request", "Saved for independent review"];
 
@@ -43,15 +44,18 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
   const w = ws.data;
   // The request in the form or view: null = a new request. Looked up by reference so refetches show fresh data.
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
-  const [justSaved, setJustSaved] = useState<WsRequest | null>(null);
+  // The last request saved or opened: one just saved, or one from a filtered list, may not be among the workspace's recent requests.
+  const [known, setKnown] = useState<WsRequest | null>(null);
   const [check, setCheck] = useState<WsCheck | null>(null);
-  const selected = selectedRef ? (w?.requests.find((r) => r.reference === selectedRef) ?? (justSaved?.reference === selectedRef ? justSaved : null)) : null;
+  const selected = selectedRef ? (w?.requests.find((r) => r.reference === selectedRef) ?? (known?.reference === selectedRef ? known : null)) : null;
 
+  const view = !!w && isWsView(w);
+  const closeLabel = w?.buttons.find((b) => b.key === "close")?.label || w?.form.close || "Close";
   const steps = w?.steps.length ? w.steps.map((s) => s.label) : DEFAULT_STEPS;
   const step = selected ? (selected.step ?? (isWsDraft(selected) ? 1 : steps.length)) : check?.ready ? 2 : 1;
 
   function openRequest(r: WsRequest | null) {
-    setJustSaved(null);
+    setKnown(r);
     setCheck(null);
     setSelectedRef(r?.reference ?? null);
     if (r?.record && r.record.reference !== record) setRecord(r.record.reference);
@@ -70,10 +74,20 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
         <div className="sheet-body grid flex-1 content-start gap-4 overflow-y-auto" aria-busy={ws.isFetching}>
           {ws.error && <ErrorState message={ws.error.message} onRetry={() => ws.refetch()} />}
           {ws.isPending && <DetailsSkeleton rows={6} label="Loading workspace…" />}
-          {w && (
+          {w && view && (
+            <WorkspaceView screen={target.screen} workspace={w} record={record ?? ""} onRecord={setRecord} lockRecord={!!target.record} />
+          )}
+          {w && !view && (
             <>
               <Steps steps={steps} current={step} />
-              <RequestList requests={w.requests} current={selectedRef ?? undefined} onOpen={openRequest} />
+              <RequestList
+                screen={target.screen}
+                action={w.action.key}
+                record={record || undefined}
+                requests={w.requests}
+                current={selectedRef ?? undefined}
+                onOpen={openRequest}
+              />
               {selected && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="m-0 text-[15px] font-bold">{selected.reference}</h3>
@@ -99,7 +113,7 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
                   }}
                   onSaved={(r) => {
                     setCheck(null);
-                    setJustSaved(r);
+                    setKnown(r);
                     setSelectedRef(r.reference);
                   }}
                   onDiscarded={() => openRequest(null)}
@@ -114,7 +128,7 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
         <SheetFooter className="border-t">
           {w?.form.footer && <p className="m-0 text-[12px] text-[#67758b]">{w.form.footer}</p>}
           <Button type="button" variant="outline" onClick={onClose}>
-            {w?.form.close || "Close"}
+            {closeLabel}
           </Button>
         </SheetFooter>
       </SheetContent>

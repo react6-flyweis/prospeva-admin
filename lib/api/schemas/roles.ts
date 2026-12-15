@@ -71,3 +71,26 @@ export const accessRequestSchema = z
   .passthrough();
 export type AccessRequest = z.infer<typeof accessRequestSchema>;
 export const accessRequestPageSchema = listPageSchema(accessRequestSchema);
+
+/** Invite and resend answer with `delivery` (Dec 2026): whether the email actually went out. */
+export const mailDeliverySchema = z.object({
+  emailSent: z.boolean(),
+  to: optText,
+  provider: optText,
+  code: optText,
+  reason: optText,
+});
+export type MailDelivery = z.infer<typeof mailDeliverySchema>;
+
+/** The failed delivery in a write's `data`, if there is one. */
+export function failedDelivery(data: unknown): MailDelivery | null {
+  const r = z.object({ delivery: mailDeliverySchema }).safeParse(data);
+  return r.success && !r.data.delivery.emailSent ? r.data.delivery : null;
+}
+
+/** GET /roles-access/mail-status and /sms-status: `{ mail: {...} }` / `{ sms: {...} }`. Only the mail shape has been seen. */
+export const channelStatusSchema = (channel: "mail" | "sms") =>
+  z.record(z.unknown()).transform((d) => {
+    const inner = d[channel];
+    return (inner && typeof inner === "object" ? inner : d) as Record<string, unknown>;
+  });

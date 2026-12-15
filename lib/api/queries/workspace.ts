@@ -12,7 +12,7 @@ export const wsKeys = {
   all: (screen: string) => ["module", screen, "workspace"] as const,
   actions: (screen: string) => ["module", screen, "workspace", "actions"] as const,
   sheet: (screen: string, action: string, record?: string) => ["module", screen, "workspace", "sheet", action, record ?? ""] as const,
-  lookup: (screen: string, action: string, q: string) => ["module", screen, "workspace", "lookup", action, q] as const,
+  lookup: (screen: string, action: string, q: string, extra: Record<string, string>) => ["module", screen, "workspace", "lookup", action, q, extra] as const,
   requests: (screen: string, f: WsRequestFilters) => ["module", screen, "workspace", "requests", f] as const,
 };
 
@@ -35,11 +35,11 @@ export const useWorkspace = (screen: string | undefined, action: string | undefi
     placeholderData: keepPreviousData,
   });
 
-/** "Find a record". An empty query returns the first records. */
-export const useWorkspaceLookup = (screen: string, action: string, q: string, enabled = true) =>
+/** "Find a record". An empty query returns the first records; `extra` adds screen filters (Ledger `transaction`). */
+export const useWorkspaceLookup = (screen: string, action: string, q: string, enabled = true, extra: Record<string, string> = {}) =>
   useQuery({
-    queryKey: wsKeys.lookup(screen, action, q),
-    queryFn: () => endpoints.workspaceLookup(screen, q, action),
+    queryKey: wsKeys.lookup(screen, action, q, extra),
+    queryFn: () => endpoints.workspaceLookup(screen, q, action, extra),
     enabled: enabled && !!action,
     staleTime: 30_000,
     placeholderData: keepPreviousData,

@@ -14,7 +14,10 @@ export const landingSchema = z.object({
   subheadline: optText,
   steps: z.array(z.string()).default([]),
   note: optText,
-  welcome: z.object({ title: optText, body: optText }).partial().default({}),
+  welcome: z
+    .object({ title: optText, body: optText, linkToApplications: z.object({ label: optText, path: optText }).partial().optional() })
+    .partial()
+    .default({}),
   signin: z.object({ title: optText, body: optText, passwordRule: optText }).partial().default({}),
   teams: z.array(z.string()).default([]),
   usernameRule: optText,
