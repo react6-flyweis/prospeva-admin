@@ -4,6 +4,12 @@ import { lenientArray, listPageSchema, optText, scalar, text } from "./shared";
 // Workspace side sheet, on every generic screen: GET /<screen>/workspace?action=&record=.
 // Shapes seen on Render (Dec 2026). A request (WSR-nnnn) is a review record only: approving it changes nothing.
 
+/** "view" opens a read-only sheet; anything else (or none, before Dec 2026) is a request form. */
+const wsMode = z
+  .string()
+  .nullish()
+  .transform((v): "view" | "request" => (v === "view" ? "view" : "request"));
+
 /** One thing the sheet can be opened for: a screen button, a row action or a connected control. */
 export const wsActionSchema = z.object({
   key: z.string(),
@@ -14,6 +20,8 @@ export const wsActionSchema = z.object({
   needsRecord: z.boolean().default(false),
   /** One of the three connected controls every record has (timeline, evidence, controlled action). */
   connected: z.boolean().default(false),
+  /** "view": read-only (timeline, evidence, session history, route); no form and no request. */
+  mode: wsMode,
 });
 export type WsAction = z.infer<typeof wsActionSchema>;
 
@@ -62,6 +70,14 @@ export const wsFieldSchema = z.object({
 });
 export type WsField = z.infer<typeof wsFieldSchema>;
 
+const wsFormSchema = z.object({
+  title: text,
+  fields: lenientArray(wsFieldSchema),
+  buttons: lenientArray(z.object({ key: z.string(), label: text, method: text, path: text })),
+  footer: optText,
+  close: optText,
+});
+
 /** GET /<screen>/workspace: everything the sheet shows for one action (and record). */
 export const wsWorkspaceSchema = z.object({
   screen: z.object({ key: text, slug: text, title: text }),
@@ -79,13 +95,12 @@ export const wsWorkspaceSchema = z.object({
     .transform((s) => s ?? {}),
   /** The first records, for "Find a record" before anything is typed. */
   records: lenientArray(wsRecordSchema),
-  form: z.object({
-    title: text,
-    fields: lenientArray(wsFieldSchema),
-    buttons: lenientArray(z.object({ key: z.string(), label: text, method: text, path: text })),
-    footer: optText,
-    close: optText,
-  }),
+  /** "view": read-only, `form` is null and creating a request is refused (400 `viewOnly`). */
+  mode: z.string().nullish(),
+  /** null in view mode; read as an empty form so the rest of the sheet needs no null checks. */
+  form: wsFormSchema.nullish().transform((f) => f ?? wsFormSchema.parse({})),
+  /** View mode's own buttons (just Close). */
+  buttons: lenientArray(z.object({ key: z.string(), label: text })),
   /** Every valid action for this screen. */
   actions: lenientArray(wsActionSchema),
   /** Recent requests for this action (and record). */

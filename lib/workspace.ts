@@ -16,6 +16,12 @@ export const RECORD_CONTROLS = [
   { key: "controlledAction", label: "Create controlled action" },
 ];
 
+/**
+ * Read-only actions (timeline, evidence, session history, route) answer with `mode: "view"` and no form:
+ * the sheet shows the record and nothing can be saved.
+ */
+export const isWsView = (w: WsWorkspace) => w.mode === "view" || w.action.mode === "view";
+
 /** Request statuses seen on Render (the `status` filter matches them exactly); the list adds any others it shows. */
 export const WS_STATUSES = ["Draft", "In review", "Returned", "Closed"];
 
