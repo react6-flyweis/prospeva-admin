@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { useAuth } from "@/lib/stores/auth";
 import { endpoints, type AIAsk, type RecordQuery } from "../endpoints";
+import { failedDelivery, type MailDelivery } from "../schemas";
 
 /** Query keys in one place. Invalidate `qk.module(slug)` to refresh everything for a screen. */
 export const qk = {
@@ -157,7 +158,10 @@ export function useApiWrite(slug: string, opts: { inlineErrors?: boolean } = {})
   return useMutation({
     mutationFn: (call: () => Promise<{ status: number; message: string; data: unknown }>) => call(),
     onSuccess: (r) => {
-      toast.success(doneMessage(r, "Done."));
+      // Invitations are saved even when their email fails; say so instead of "sent".
+      const failed = failedDelivery(r.data);
+      if (failed) toast.error(deliveryMessage(failed));
+      else toast.success(doneMessage(r, "Done."));
       return invalidate(slug);
     },
     onError: opts.inlineErrors ? undefined : errorToast,
@@ -176,6 +180,9 @@ export function useInvalidateModule() {
       client.invalidateQueries({ queryKey: qk.overview }),
     ]);
 }
+
+export const deliveryMessage = (d: MailDelivery) =>
+  `Saved, but the email${d.to ? ` to ${d.to}` : ""} was not sent${d.reason ? `: ${d.reason}` : "."}`;
 
 /** 202 means the server queued the change for a second approver. */
 export const doneMessage = (r: { status: number; message: string }, fallback: string) =>
