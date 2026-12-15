@@ -6,6 +6,16 @@ import { FC_CHECKLIST, type FcAttachment } from "./feature-configure";
 // Workspace side sheet: the form comes from GET /<screen>/workspace (form.fields). These helpers turn it
 // into form values and back into a request body.
 
+/**
+ * The record actions every screen's workspace takes. Record pages list them in `connectedControls`; a detail
+ * route that doesn't (`/approvals/:ref`) gets them from here when the screen's workspace lists the key.
+ */
+export const RECORD_CONTROLS = [
+  { key: "activityTimeline", label: "View activity timeline" },
+  { key: "verificationEvidence", label: "Review verification evidence" },
+  { key: "controlledAction", label: "Create controlled action" },
+];
+
 /** Request statuses seen on Render (the `status` filter matches them exactly); the list adds any others it shows. */
 export const WS_STATUSES = ["Draft", "In review", "Returned", "Closed"];
 

@@ -9,6 +9,7 @@ import { Pill, Status } from "@/components/common/display";
 import { ResultView } from "@/components/common/result-view";
 import { DetailsSkeleton } from "@/components/common/skeletons";
 import { ErrorState } from "@/components/common/states";
+import { RecordControlRows } from "@/components/screens/workspace/record-control-rows";
 import { endpoints } from "@/lib/api/endpoints";
 import type { ControlRecord } from "@/lib/api/schemas";
 import { useApiRead, useApiWrite } from "@/lib/api/queries";
@@ -102,6 +103,9 @@ export function ApprovalDetailView({ record }: { record: ControlRecord }) {
         )}
       </div>
       {!canDecide && open && <p className="muted m-0">You can&apos;t decide this request: you made it, already decided, or your function isn&apos;t one it still needs.</p>}
+
+      {/* /approvals/:ref sends no connectedControls, but the workspace takes approval refs. */}
+      <RecordControlRows screen={SLUG} reference={a.reference} />
 
       {deciding && (
         <ActionDialog
