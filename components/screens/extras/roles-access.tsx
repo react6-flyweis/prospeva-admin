@@ -8,10 +8,11 @@ import { endpoints } from "@/lib/api/endpoints";
 import { useApiRead } from "@/lib/api/queries";
 import { humanize } from "@/lib/modules";
 import { when } from "../details/detail-row";
+import { DeliveryChannels } from "./delivery-channels";
 
 const SLUG = "roles-access";
 
-/** Under the roles: staff, invitations, sessions, sign-up requests and the permission matrix. */
+/** Under the roles: staff, invitations, email and SMS delivery (admin), sessions, sign-up requests and the permission matrix. */
 export function RolesAccessExtras() {
   const matrix = useApiRead(SLUG, ["permissions"], endpoints.permissionMatrix);
   const roleOptions = (matrix.data?.roles ?? []).map((r) => ({ value: r.key, label: r.name }));
@@ -83,6 +84,7 @@ export function RolesAccessExtras() {
           run: (body) => endpoints.inviteStaff(body),
         }}
       />
+      <DeliveryChannels />
       <ActionList
         slug={SLUG}
         listKey="sessions"
