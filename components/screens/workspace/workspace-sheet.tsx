@@ -43,15 +43,16 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
   const w = ws.data;
   // The request in the form or view: null = a new request. Looked up by reference so refetches show fresh data.
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
-  const [justSaved, setJustSaved] = useState<WsRequest | null>(null);
+  // The last request saved or opened: one just saved, or one from a filtered list, may not be among the workspace's recent requests.
+  const [known, setKnown] = useState<WsRequest | null>(null);
   const [check, setCheck] = useState<WsCheck | null>(null);
-  const selected = selectedRef ? (w?.requests.find((r) => r.reference === selectedRef) ?? (justSaved?.reference === selectedRef ? justSaved : null)) : null;
+  const selected = selectedRef ? (w?.requests.find((r) => r.reference === selectedRef) ?? (known?.reference === selectedRef ? known : null)) : null;
 
   const steps = w?.steps.length ? w.steps.map((s) => s.label) : DEFAULT_STEPS;
   const step = selected ? (selected.step ?? (isWsDraft(selected) ? 1 : steps.length)) : check?.ready ? 2 : 1;
 
   function openRequest(r: WsRequest | null) {
-    setJustSaved(null);
+    setKnown(r);
     setCheck(null);
     setSelectedRef(r?.reference ?? null);
     if (r?.record && r.record.reference !== record) setRecord(r.record.reference);
@@ -73,7 +74,14 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
           {w && (
             <>
               <Steps steps={steps} current={step} />
-              <RequestList requests={w.requests} current={selectedRef ?? undefined} onOpen={openRequest} />
+              <RequestList
+                screen={target.screen}
+                action={w.action.key}
+                record={record || undefined}
+                requests={w.requests}
+                current={selectedRef ?? undefined}
+                onOpen={openRequest}
+              />
               {selected && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="m-0 text-[15px] font-bold">{selected.reference}</h3>
@@ -99,7 +107,7 @@ function WorkspaceSheet({ open, target, onClose }: { open: boolean; target: Work
                   }}
                   onSaved={(r) => {
                     setCheck(null);
-                    setJustSaved(r);
+                    setKnown(r);
                     setSelectedRef(r.reference);
                   }}
                   onDiscarded={() => openRequest(null)}

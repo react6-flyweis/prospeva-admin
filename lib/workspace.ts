@@ -6,6 +6,9 @@ import { FC_CHECKLIST, type FcAttachment } from "./feature-configure";
 // Workspace side sheet: the form comes from GET /<screen>/workspace (form.fields). These helpers turn it
 // into form values and back into a request body.
 
+/** Request statuses seen on Render (the `status` filter matches them exactly); the list adds any others it shows. */
+export const WS_STATUSES = ["Draft", "In review", "Returned", "Closed"];
+
 /** Ledger Explorer's lookup also narrows to one transaction: a typed TX-nnnn is sent as `transaction` too. */
 export function lookupExtras(screen: string, q: string): Record<string, string> {
   return screen === "ledger-explorer" && /^TX-\d+$/i.test(q) ? { transaction: q.toUpperCase() } : {};
