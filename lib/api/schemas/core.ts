@@ -158,7 +158,11 @@ export const screenSchema = z.object({
   frequencies: z.array(z.string()).optional(),
   datasets: z.array(z.string()).optional(),
   /** Applications: rows per status and the approval rule, sent instead of metrics and panels (see `endpoints.screen`). */
-  counts: z.record(z.number()).optional(),
+  counts: z
+    .record(z.unknown())
+    .nullish()
+    // Account Restrictions also sends a text `summary` here; only the numbers are counts.
+    .transform((c) => Object.fromEntries(Object.entries(c ?? {}).filter((e): e is [string, number] => typeof e[1] === "number"))),
   rule: optText,
 });
 export type Screen = z.infer<typeof screenSchema>;
