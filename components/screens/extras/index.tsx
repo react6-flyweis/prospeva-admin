@@ -21,7 +21,8 @@ type Extra = {
 /** Panels shown under a generic screen, by API slug: the screen's own routes beyond records and actions. */
 export const SCREEN_EXTRAS: Record<string, Extra> = {
   approvals: { component: ApprovalExtras },
-  "view-as-user": { component: ViewAsUserExtras, handles: ["start", "search", "elevate", "history"] },
+  // Its buttons (start, search, elevate, history) open the workspace; the panels stay for the live sessions API.
+  "view-as-user": { component: ViewAsUserExtras },
   "audit-log": { component: AuditLogExtras, handles: ["verifySignature", "requestExport"] },
   "roles-access": { component: RolesAccessExtras, handles: ["invite", "reviewPermissions", "revokeSession"] },
   settings: { component: SettingsExtras, handles: ["manageNotifications", "configureIntegrations", "reviewLimits"] },
